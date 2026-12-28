@@ -141,6 +141,8 @@ const etatTexte = on => {
   }
 };
 
+// Le même envoi sert aux photos des tâches (photo.js).
+const typeFichier = b => (b.type.startsWith('image/') ? b.type : b.type.includes('mp4') ? 'video/mp4' : 'video/webm');
 async function envoyerSon(id) {
   const s = sonsLocaux.get(id);
   if (!s || s.etat === 'envoi') return;
@@ -151,7 +153,7 @@ async function envoyerSon(id) {
   s.etat = 'envoi';
   s.erreur = '';
   try {
-    const r = await coffre.upload(s.blob, { type: s.blob.type.includes('mp4') ? 'video/mp4' : 'video/webm' });
+    const r = await coffre.upload(s.blob, { type: typeFichier(s.blob) });
     s.etat = 'fini';
     Stock.mettre(id, { son: r.id });
   } catch (e) {

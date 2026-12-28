@@ -66,7 +66,7 @@ function evenement(x) {
     x.heure ? `${h(x.heure)} à ${enHeure(d + x.min)} (${duree(x.min)})` : duree(x.min)
   }</small><strong>${h(x.titre)}</strong><em>${h(nomObj(x.k))}${
     x.retard ? ', en retard' : x.siPossible ? ', si possible' : ''
-  }${x.limite && !x.fait ? `, limite ${dansJours(x.limite)}` : ''}</em>${noteTache(x)}</button>${boutonCoche(x)}${boutonVocal(x)}</div>`;
+  }${x.limite && !x.fait ? `, limite ${dansJours(x.limite)}` : ''}</em>${noteTache(x)}</button>${boutonCoche(x)}${boutonPhoto(x)}${boutonVocal(x)}</div>`;
 }
 // Entre deux choses : ce que l'autre liste contient, et le temps vraiment libre.
 function ligneDuTemps(l, autres, d) {
@@ -98,7 +98,7 @@ function ligneDuTemps(l, autres, d) {
   );
 }
 const simple1 = x =>
-  `<div class="si ${x.fait ? 'fait' : ''}" ${ton(x)}>${boutonCoche(x)}<button class="g" ${act('detail', x.id)}><strong>${h(x.titre)}</strong></button>${boutonVocal(x)}</div>`;
+  `<div class="si ${x.fait ? 'fait' : ''}" ${ton(x)}>${boutonCoche(x)}<button class="g" ${act('detail', x.id)}><strong>${h(x.titre)}</strong></button>${boutonPhoto(x)}${boutonVocal(x)}</div>`;
 const carteListe = (s, nom, i, l) => {
   const f = l.filter(x => x.fait).length,
     on = vueJour() !== 'matrice' && listeJour === s;
@@ -126,7 +126,7 @@ function detailsCase(x) {
 const ligneCase = x =>
   `<div class="qi" ${ton(x)}>${boutonCoche(x)}<button class="g" ${act('detail', x.id)}><strong>${h(x.titre)}</strong>${
     vueMatrice() === 'details' ? detailsCase(x) : ''
-  }</button>${boutonVocal(x)}</div>`;
+  }</button>${boutonPhoto(x)}${boutonVocal(x)}</div>`;
 function laCase(c, l) {
   const [n, s, i] = CASES[c],
     v = toutesCases ? l : l.slice(0, 6);
@@ -231,7 +231,7 @@ ${ici && nv ? `<a class="b mot" href="#verifier">${ico('eye', 22)}<span class="g
 ${ici && pub.length ? `<a class="b mot" href="#publications">${ico('video', 22)}<span class="g"><b>${pluriel(pub.length, 'publication', 'publications')} à faire</b><br>${h(pub[0].titre)}</span>${ico('chevron-right')}</a>` : ''}
 ${red ? `<div class="mot">${ico('battery-low', 22)}<span class="g"><b>Journée réduite</b><br>${duree(l.filter(x => !x.fait).reduce((s, x) => s + x.min, 0))} pour ce qui reste</span></div>` : ''}
 ${v === 'matrice' ? laMatrice() : `<div class="jour ${v}">${L.length ? (v === 'simple' ? L.map(simple1).join('') : ligneDuTemps(L, listeJour === 'occ' ? plus : occ, d)) : `<p class="vide">${vide}</p>`}</div>`}
-${v === 'matrice' || listeJour === 'plus' ? `<div class="dbl"><button ${act('nouvelleTache')}>${ico('plus', 19)}Ajouter</button><button ${act('modeRecit', 'jour')}>${ico('mic', 19)}Dire mes tâches</button>${boutonTacheVocale()}</div>` : ''}
+${v === 'matrice' || listeJour === 'plus' ? `<div class="dbl"><button ${act('nouvelleTache')}>${ico('plus', 19)}Ajouter</button><button ${act('modeRecit', 'jour')}>${ico('mic', 19)}Dire mes tâches</button>${boutonTacheVocale()}${choisirPhoto('Tâche en photo', '', 'b')}</div>` : ''}
 ${
   ici
     ? `${
@@ -304,6 +304,7 @@ const creerTache = (t, plus = {}) =>
     min: t.min || 30,
     siPossible: !!t.siPossible,
     ...(t.vocal ? { vocal: t.vocal } : {}),
+    ...(t.photo ? { photo: t.photo } : {}),
     ...(t.detail ? { detail: t.detail } : {}),
     statut: 'afaire',
     ...champsCase(t),

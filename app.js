@@ -225,6 +225,7 @@ function supprimer(id) {
   const { ...v } = Stock.E[id];
   Stock.supprimer(id);
   avis('Supprimé', () => Stock.mettre(id, v));
+  if (v.photo) oterPhotoSeule(v.photo);
 }
 // Fiche simple : crée si l'identifiant est vide, sinon modifie.
 function fiche(type, id, titre, champs, base = {}, apres) {
@@ -386,23 +387,27 @@ const lireBut = r =>
 
 const Actions = {
   plus() {
-    const parler =
+    const voix =
       enreg || sansMicroIci()
         ? ''
-        : `<div class="tuiles vives"><button type="button" ${act('vocalPlus', 'jour')}>${ico('list', 24)}Parler pour créer des tâches</button><button type="button" data-ton="v" ${act(
-            'vocalPlus',
-            'texte',
-          )}>${ico('mic', 24)}Parler et écrire le texte</button>${
-            window.MediaRecorder
-              ? `<button type="button" ${act('vocalPlus', 'son')}>${ico('mic', 24)}Garder seulement le son</button><button type="button" ${act('vocalPlus', 'tache')}>${ico('square-check', 24)}Une tâche en vocal</button>`
-              : ''
-          }</div>`;
+        : [
+            ['jour', 'list', 'Parler pour créer des tâches'],
+            ['texte', 'mic', 'Parler et écrire le texte'],
+            ...(window.MediaRecorder
+              ? [
+                  ['son', 'mic', 'Garder seulement le son'],
+                  ['tache', 'square-check', 'Une tâche en vocal'],
+                ]
+              : []),
+          ]
+            .map(([q, i, n]) => `<button type="button" ${act('vocalPlus', q)}>${ico(i, 24)}${n}</button>`)
+            .join('');
     ouvrirFeuille(
       {
         titre: 'Ajouter',
-        debut: parler,
+        debut: `<div class="tuiles vives">${voix}${choisirPhoto('Une tâche en photo')}</div>`,
         champs: [
-          { id: 'texte', nom: parler ? 'Ou écris ici' : 'Quoi ?', type: 'long', requis: true, ex: 'Même si ce n’est pas clair' },
+          { id: 'texte', nom: 'Ou écris ici', type: 'long', requis: true, ex: 'Même si ce n’est pas clair' },
           {
             id: 'ou',
             nom: 'Où le mettre ?',
@@ -457,6 +462,7 @@ const Actions = {
   ...ActionsVoix,
   ...ActionsJour,
   ...ActionsVocal,
+  ...ActionsPhoto,
   ...ActionsRecevoir,
   ouvrir: v => aller(v),
   cocher(id) {
@@ -489,7 +495,14 @@ const Actions = {
     if (x.sorte === 'tache') {
       const t = Stock.E[id];
       return ouvrirFeuille(
-        { titre: 'Modifier', champs: champsTache(t), debut: boutonVocal(t), extra: part, suivi: suivreCase, suppr: () => supprimer(id) },
+        {
+          titre: 'Modifier',
+          champs: champsTache(t),
+          debut: `<div id="f-photo">${boutonPhoto(t)}</div>${boutonVocal(t)}`,
+          extra: choisirPhoto(t.photo ? 'Changer la photo' : 'Ajouter une photo', id, 'gros second') + part,
+          suivi: suivreCase,
+          suppr: () => supprimer(id),
+        },
         r => {
           changerTache(id, r);
           avis('Enregistré');

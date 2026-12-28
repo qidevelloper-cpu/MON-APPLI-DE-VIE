@@ -243,6 +243,7 @@ function elementTache(t, date, auj, reduit) {
     projet: t.projet,
     limite: t.limite || '',
     vocal: t.vocal || '',
+    photo: t.photo || '',
     detail: t.detail || '',
   };
 }

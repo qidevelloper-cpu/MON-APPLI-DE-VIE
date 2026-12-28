@@ -408,7 +408,7 @@ ${sousPages(k)}
                   : x.date
                     ? `<small>${majuscule(dateCourte(x.date, auj()))}${x.heure ? ' à ' + h(x.heure) : ''}</small>`
                     : ''
-              }</span>${ico('chevron-right')}</button>`,
+              }</span>${ico('chevron-right')}</button>${boutonPhoto(x)}${boutonVocal(x)}`,
           )
           .join('') || '<p class="vide">Rien ici.</p>'
       }</div>`,

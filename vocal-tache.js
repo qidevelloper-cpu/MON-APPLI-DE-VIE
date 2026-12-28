@@ -62,9 +62,7 @@ const ajouterVocal = id =>
   }<button class="gros second" ${act('tacheVocale', id)}>${ico('calendar-days')}Choisir le jour et l’heure</button>`;
 const nomDuVocal = v => (v.titreAuto && !v.texte ? v.titre.replace('Enregistrement', 'Vocal') : v.titre);
 const boutonTacheVocale = () =>
-  enreg || sansMicroIci() || !window.MediaRecorder
-    ? ''
-    : `<button class="large" data-ton="v" ${act('vocalPlus', 'tache')}>${ico('mic', 19)}Tâche en vocal</button>`;
+  enreg || sansMicroIci() || !window.MediaRecorder ? '' : `<button ${act('vocalPlus', 'tache')}>${ico('mic', 19)}Tâche en vocal</button>`;
 
 // Montrer la tâche qu'on vient d'ajouter, à sa place.
 function voirAjoutees(d) {
