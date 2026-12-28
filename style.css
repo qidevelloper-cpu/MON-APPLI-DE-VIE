@@ -74,5 +74,3 @@ audio{display:block;width:100%;margin-top:14px}.texte.court{min-height:180px;bac
 @media (prefers-reduced-motion:reduce){.direct{animation:none}}
 .pile{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex:none}
 .pub{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:4px 14px 14px}.pub+.pub{margin-top:10px}.progs{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.progs small{width:100%}.progs .bt{gap:6px}.tag.ok{display:inline-flex;align-items:center;gap:4px;min-height:32px;--c:#2B7A3B}
-.points{padding-left:20px;font-size:17px;line-height:1.5}.points li{margin:5px 0;overflow-wrap:anywhere}.fiche{margin-top:12px}.fiche h3{margin-top:16px}
-#listeMed a{min-height:44px;display:flex;flex-direction:column;justify-content:center}

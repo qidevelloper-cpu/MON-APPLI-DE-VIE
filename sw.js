@@ -1,5 +1,5 @@
 // Ouvre l'appli sans internet, et relit les sons gardés sur l'appareil.
-const VERSION = 'a294d98bc367', CACHE = 'appli-de-vie-' + VERSION, FICHIERS = ["./", "app.js", "decor.js", "ecrans.js", "icones.js", "logique.js", "medicaments.js", "pages.js", "stockage.js", "style.css", "texte.woff2", "titre.woff2", "voix.js", "installe.js", "manifest.webmanifest", "icone-192.png", "google.js", "config-google.js"];
+const VERSION = 'aa130f852d7d', CACHE = 'appli-de-vie-' + VERSION, FICHIERS = ["./", "app.js", "decor.js", "ecrans.js", "icones.js", "logique.js", "pages.js", "stockage.js", "style.css", "texte.woff2", "titre.woff2", "voix.js", "installe.js", "manifest.webmanifest", "icone-192.png", "google.js", "config-google.js"];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // Le domaine est partagé avec d'autres applis : on n'efface que nos anciens caches.
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n.startsWith('appli-de-vie-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));

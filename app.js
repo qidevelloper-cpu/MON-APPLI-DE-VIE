@@ -5,10 +5,10 @@ const lecture = { texte: '', images: [], attente: false, trouve: null };
 let imagesOk = false, maxImages = 1;
 const $ = s => document.querySelector(s), ecran = $('#ecran'), feuille = $('#feuille');
 const MENU = [['aujourdhui', 'Aujourd’hui', 'sun'], ['semaine', 'Semaine', 'calendar-days'], null, ['pages', 'Pages', 'file-text'], ['trier', 'À trier', 'inbox']];
-const FAMILLE = { mois: 'semaine', page: 'pages', voix: 'pages', vocal: 'pages', objectifs: 'pages', projets: 'pages', projet: 'pages', objectif: 'pages', whatsapp: 'pages', publications: 'pages', programmer: 'pages', textes: 'pages', texte: 'pages', soutenance: 'pages', medicaments: 'pages', medicament: 'pages', patient: 'pages' };
+const FAMILLE = { mois: 'semaine', page: 'pages', voix: 'pages', vocal: 'pages', objectifs: 'pages', projets: 'pages', projet: 'pages', objectif: 'pages', whatsapp: 'pages', publications: 'pages', programmer: 'pages', textes: 'pages', texte: 'pages', soutenance: 'pages' };
 
-function route() { const x = decodeURIComponent(location.hash.slice(1)) || 'aujourdhui'; const m = x.match(/^(objectif|projet|texte|page|vocal|programmer|medicament)-(.+)$/); return m ? [m[1], m[2]] : [Ecrans[x] ? x : 'aujourdhui', '']; }
-const TEINTE_PAGE = { aujourdhui: '#B9500F', semaine: '#0B7480', mois: '#0B7480', trier: '#A3318F', voix: VOIX, whatsapp: '#8A6200', publications: '#BC2553', programmer: '#BC2553', textes: '#56660F', texte: '#56660F', soutenance: '#0B7480', medicaments: '#0B7480', medicament: '#0B7480', patient: '#0B7480', objectifs: '#7044AD', projets: '#2B7A3B', demain: '#7044AD', verifier: '#8A6200' };
+function route() { const x = decodeURIComponent(location.hash.slice(1)) || 'aujourdhui'; const m = x.match(/^(objectif|projet|texte|page|vocal|programmer)-(.+)$/); return m ? [m[1], m[2]] : [Ecrans[x] ? x : 'aujourdhui', '']; }
+const TEINTE_PAGE = { aujourdhui: '#B9500F', semaine: '#0B7480', mois: '#0B7480', trier: '#A3318F', voix: VOIX, whatsapp: '#8A6200', publications: '#BC2553', programmer: '#BC2553', textes: '#56660F', texte: '#56660F', soutenance: '#0B7480', objectifs: '#7044AD', projets: '#2B7A3B', demain: '#7044AD', verifier: '#8A6200' };
 const teintePage = (n, id) => { const x = Stock.E[id] || {}, k = n === 'objectif' ? id : n === 'page' ? x.teinte : n === 'projet' ? x.k || 'app' : n === 'vocal' ? x.k || 'voix' : ''; return k ? coul(k).slice(4) : TEINTE_PAGE[n] || '#2257C5'; };
 const aller = r => { if (location.hash === '#' + r) rendre(true); else location.hash = r; };
 function rendre(force) {
@@ -89,7 +89,7 @@ const lireBut = r => r && Array.isArray(r.taches) && r.taches.length ? { l: r.ta
 
 const Actions = {
   plus() { ouvrirFeuille({ titre: 'Noter vite', champs: [{ id: 'texte', nom: 'Quoi ?', type: 'long', requis: true, ex: 'Même si ce n’est pas clair' }, { id: 'ou', nom: 'Où le mettre ?', type: 'choix', v: 'note', choix: [['note', 'À trier, je verrai plus tard'], ['auj', 'À faire aujourd’hui'], ['demain', 'À faire demain'], ['texte', 'Idée de texte ou de rap'], ['video', 'Idée de vidéo'], ['reponse', 'Personne à qui répondre'], ['page', 'Nouvelle page']] }] }, r => { const t = r.texte; ({ note: () => Stock.ajouter('note', { texte: t }), auj: () => creerTache({ titre: t, k: devineObjectif(t), min: 15 }), demain: () => creerTache({ titre: t, k: devineObjectif(t), date: plusJours(auj(), 1), min: 15 }), texte: () => Stock.ajouter('texte', { titre: t.split('\n')[0].slice(0, 60), corps: t, genre: 'rap', etat: 'idee', bpm: 90, modif: new Date().toISOString() }), video: () => Stock.ajouter('video', { titre: t.slice(0, 200), etat: 'idee' }), reponse: () => Stock.ajouter('reponse', { qui: t.slice(0, 200), par: 'whatsapp' }), page: () => aller('page-' + Stock.ajouter('page', { titre: t.split('\n')[0].slice(0, 100), parent: '', icone: 'file-text', teinte: '', couv: '', blocs: [{ t: 'texte', x: t.split('\n').slice(1).join('\n') }] })) })[r.ou](); avis('C’est noté'); }); },
-  ...ActionsVoix, ...ActionsMed,
+  ...ActionsVoix,
   ouvrir: v => aller(v),
   cocher(id) { const x = trouver(id), q = Stock.E[id], on = q && q.type === 'question' ? !q.pret : !(x ? x.fait : (q || {}).fait); valider(id, on); if (!on) $('#avis').hidden = true; if (on && !(q && q.type === 'question')) { if (seance && seance.id === id) { seance = null; gardeSeance(); } avis('Bien joué, c’est fait', () => valider(id, false)); } },
   commencer: id => commencer(trouver(id)), commencerCourt: id => { const x = trouver(id); commencer(x, x && x.plein > moment); },
