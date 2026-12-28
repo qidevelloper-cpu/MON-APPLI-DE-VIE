@@ -1,0 +1,12 @@
+{
+  "id": "./", "name": "Mon appli de vie", "short_name": "Ma vie", "lang": "fr",
+  "description": "Mes objectifs, ma journée et mes tâches en parlant.",
+  "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
+  "background_color": "#FDF4EE", "theme_color": "#B9500F",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Dire mes tâches", "url": "./#raconter" }, { "name": "Mes projets", "url": "./#projets" }]
+}
