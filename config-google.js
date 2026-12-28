@@ -1,0 +1,1 @@
+window.CONFIG_GOOGLE = {"apiKey": "AIzaSyBkJOz9t-XoDiNk8TqKoHgyFNmW1JGoJfY", "authDomain": "mon-appli-de-vie.firebaseapp.com", "projectId": "mon-appli-de-vie", "storageBucket": "mon-appli-de-vie.firebasestorage.app", "messagingSenderId": "660660446952", "appId": "1:660660446952:web:ae36b9f2dc52537fc98b5d"};
