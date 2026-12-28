@@ -11,4 +11,6 @@ L'appli s'ouvre aussi sans internet. Les données restent sur l'appareil. Avec l
 
 Polices Figtree et Bricolage Grotesque (SIL OFL 1.1), icônes Lucide (ISC) : voir `licences/`. `google.js` contient le SDK Firebase (Apache 2.0).
 
+Une IA est possible au choix, dans les réglages : Gemini (par Firebase) ou Claude, avec la clé de la personne. Cette clé reste sur son appareil et n'est jamais dans ce dépôt.
+
 `config-google.js` identifie le projet Firebase. Ce n'est pas un mot de passe : ce sont les règles Firestore qui protègent les données.
