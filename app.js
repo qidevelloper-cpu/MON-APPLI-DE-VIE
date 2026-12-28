@@ -52,7 +52,7 @@ const FAMILLE = {
 
 function route() {
   const x = decodeURIComponent(location.hash.slice(1)) || 'aujourdhui';
-  const m = x.match(/^(objectif|projet|texte|page|vocal|programmer|habitude|bilan)-(.+)$/);
+  const m = x.match(/^(objectif|projet|texte|page|vocal|programmer|habitude|bilan|recevoir)-(.+)$/);
   return m ? [m[1], m[2]] : [Ecrans[x] ? x : 'aujourdhui', ''];
 }
 const aller = r => {
@@ -450,6 +450,7 @@ const Actions = {
   },
   ...ActionsVoix,
   ...ActionsJour,
+  ...ActionsRecevoir,
   ouvrir: v => aller(v),
   cocher(id) {
     if (!peutCocher(id)) return;
@@ -719,12 +720,13 @@ const Actions = {
     brouillon.recit = '';
     const p = b ? Stock.ajouter('projet', { nom: b.nom, k: b.k || '', lien: '', vu: auj() }) : null;
     if (p) faits.push(p);
+    const depart = Date.now();
     // Les plus récentes passent en premier dans un projet : la première étape reçoit donc l'heure la plus tardive.
     l.forEach((t, i) =>
       faits.push(
         t.flou
           ? Stock.ajouter('note', { texte: t.titre })
-          : creerTache(t, p ? { projet: p, cree: new Date(Date.now() - i).toISOString() } : {}),
+          : creerTache(t, p ? { projet: p, cree: new Date(depart - i * 1000).toISOString() } : {}),
       ),
     );
     if (p) etatVu = 'afaire';
