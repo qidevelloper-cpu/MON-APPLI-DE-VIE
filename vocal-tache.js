@@ -9,6 +9,7 @@ function sourceSon(id) {
 }
 const dedansEcoute = id =>
   `${ico(ecouteEnCours.id === id ? 'pause' : 'play', 18)}<span>${ecouteEnCours.id === id ? 'Arrêter' : 'Écouter'} ${minSec((Stock.E[id] || {}).duree || 0)}</span>`;
+const dedansRond = id => ico(ecouteEnCours.id === id ? 'pause' : 'play', 20);
 // Rien à montrer si la tâche n'a pas de vocal, ou si le vocal a été supprimé.
 const boutonVocal = x =>
   x.vocal && Stock.E[x.vocal]
@@ -16,7 +17,7 @@ const boutonVocal = x =>
     : '';
 const majEcoute = () =>
   document.querySelectorAll('[data-a=ecouter]').forEach(b => {
-    b.innerHTML = dedansEcoute(b.dataset.v);
+    b.innerHTML = b.classList.contains('rl') ? dedansRond(b.dataset.v) : dedansEcoute(b.dataset.v);
   });
 function arreterEcoute() {
   if (ecouteEnCours.audio) ecouteEnCours.audio.pause();

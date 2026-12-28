@@ -438,11 +438,27 @@ const ActionsVoix = {
       },
     );
   },
+  // Un vocal utilisé dans une tâche demande une confirmation. Les autres partent en un geste, avec « Annuler ».
+  jeterVoix(id) {
+    garderTexte();
+    if (!tachesDuVocal(id).length) return ActionsVoix.oterVoix(id);
+    const n = tachesDuVocal(id).length;
+    ouvrirFeuille(
+      {
+        titre: 'Supprimer ce vocal ?',
+        champs: [],
+        debut: `<p class="intro">« ${h(Stock.E[id].titre)} » est utilisé dans ${n > 1 ? `${n} tâches. Elles restent` : 'une tâche. La tâche reste'}, mais sans le son.</p>`,
+        ok: 'Supprimer le vocal',
+        garder: 'Garder le vocal',
+      },
+      () => ActionsVoix.oterVoix(id),
+    );
+  },
   oterVoix(id) {
     const son = Stock.E[id].son;
     if (ecouteEnCours.id === id) arreterEcoute();
-    supprimer(id);
-    aller('voix');
+    supprimer(id, 'Vocal supprimé');
+    if (route()[0] === 'vocal') aller('voix');
     // Le son part pour de bon seulement si la personne n'a pas touché « Annuler ».
     setTimeout(() => {
       if (Stock.E[id]) return;
@@ -532,14 +548,17 @@ const ActionsVoix = {
 };
 
 const sansMicroIci = () => !dictee && !Reco && (['denied', 'unavailable'].includes(micEtat) || !window.MediaRecorder);
-const ligneVoix = v =>
-  ligne({
-    k: v.k || 'voix',
-    nomIcone: 'mic',
-    t: v.titre,
-    s: `${minSec(v.duree || 0)}, ${dateCourte(v.date, auj())}`,
-    href: 'vocal-' + v.id,
-  });
+// Un vocal de la liste : l'écouter, l'ouvrir ou le supprimer.
+const ligneVoix = v => {
+  const pris = tachesDuVocal(v.id).length;
+  return `<div class="vx" data-ton="v">${
+    sourceSon(v.id)
+      ? `<button class="rl" ${act('ecouter', v.id)} aria-label="Écouter ou arrêter : ${h(v.titre)}">${dedansRond(v.id)}</button>`
+      : `<span class="rl vide">${ico('file-text', 20)}</span>`
+  }<a class="b g" href="#vocal-${v.id}"><strong>${h(v.titre)}</strong><small>${minSec(v.duree || 0)}, ${dateCourte(v.date, auj())}</small><span class="us ${
+    pris ? 'ok' : ''
+  }">${pris ? 'Dans une tâche' : 'Dans aucune tâche'}</span></a><button class="pb" ${act('jeterVoix', v.id)} aria-label="Supprimer : ${h(v.titre)}">${ico('trash-2', 21)}</button></div>`;
+};
 Object.assign(Ecrans, {
   voix() {
     const l = tri(parType(Stock.E, 'vocal')),
@@ -565,10 +584,10 @@ Object.assign(Ecrans, {
               ? '<p>Le texte s’écrit. Le son ne peut pas être gardé ici.</p>'
               : ''
           }<button class="gros" ${act('arreterVoix')} ${enreg.fin ? 'disabled' : ''}>${ico('square')}${enreg.pour ? 'Arrêter et créer les tâches' : enreg.tache ? 'Arrêter et donner un titre' : 'Arrêter et garder'}</button></section>`
-        : `<h1>Ma voix</h1><p class="intro">Parle. L’appli garde le son et écrit ce que tu dis.</p>${
+        : `<h1>Ma voix</h1>${
             sansMicro
               ? '<p class="intro alerte">Le micro n’est pas disponible ici. Ouvre l’appli dans Chrome, sur ton téléphone ou ton ordinateur.</p>'
-              : `<button class="micro" data-ton="v" ${act('enregistrer')}><span>${ico('mic', 44)}</span>Enregistrer</button>`
+              : `<button class="premier" ${act('enregistrer')}>${ico('mic', 28)}<span class="g">Enregistrer<small>Garder le son et écrire le texte</small></span></button>`
           }`
     }
 <h3>Mes enregistrements</h3><div class="liste">${l.map(ligneVoix).join('') || '<p class="vide">Ton premier enregistrement arrivera ici.</p>'}</div>`;
@@ -618,7 +637,7 @@ ${lignesDuVocal(id)}
                 : 'Rien n’a été écrit. Écoute le son et note l’essentiel ici.'
           }">${h(v.texte || '')}</textarea><button class="lien" ${act('mesNoms')}>Un nom est mal écrit ? L’ajouter à mes noms</button>`
     }
-${claudeAide ? `<button class="gros" ${act('propreVoix', id)}>${ico('pencil')}Corriger avec ${window.nomIA ? nomIA() : 'Claude'}</button>` : ''}`;
+${claudeAide ? `<button class="gros" ${act('propreVoix', id)}>${ico('pencil')}Corriger avec ${window.nomIA ? nomIA() : 'Claude'}</button>` : ''}<button class="gros second" ${act('jeterVoix', id)}>${ico('trash-2')}Supprimer ce vocal</button>`;
   },
 });
 setInterval(() => {

@@ -108,8 +108,9 @@ function avis(t, annuler, bouton = 'Annuler') {
 }
 
 // Feuille de saisie commune à tous les ajouts.
-function ouvrirFeuille({ titre, champs, ok = 'Enregistrer', suppr, extra = '', debut = '', suivi }, fini) {
+function ouvrirFeuille({ titre, champs, ok = 'Enregistrer', suppr, extra = '', debut = '', apres = '', garder = '', suivi }, fini) {
   const avant = document.activeElement;
+  $('#avis').hidden = true; // il cacherait les boutons de la fiche
   feuille.innerHTML = `<form role="dialog" aria-modal="true" aria-label="${h(titre)}"><h2>${h(titre)}</h2>${debut}${champs
     .map(c => {
       const id = 'f-' + c.id,
@@ -138,9 +139,11 @@ function ouvrirFeuille({ titre, champs, ok = 'Enregistrer', suppr, extra = '', d
         c.type === 'number' ? 'min="0" max="9999" inputmode="numeric"' : 'maxlength="200"'
       } value="${h(v)}" placeholder="${h(c.ex || '')}" autocomplete="off"></label>`;
     })
-    .join('')}<p class="alerte" id="f-erreur" role="alert"></p>${extra}<button class="gros" type="submit">${h(ok)}</button>${
+    .join(
+      '',
+    )}<p class="alerte" id="f-erreur" role="alert"></p>${extra}${ok ? `<button class="gros" type="submit" ${garder ? 'data-ton="v"' : ''}>${h(ok)}</button>` : ''}${apres}${
     suppr ? `<button class="gros clair alerte" type="button" id="f-suppr">${ico('trash-2')}Supprimer</button>` : ''
-  }<button class="gros clair" type="button" id="f-fermer">Fermer</button></form>`;
+  }<button class="gros ${garder ? 'second' : 'clair'}" type="button" id="f-fermer">${h(garder || 'Fermer')}</button></form>`;
   feuille.hidden = false;
   const F = feuille.firstElementChild,
     fermer = () => {
@@ -217,14 +220,15 @@ function ouvrirFeuille({ titre, champs, ok = 'Enregistrer', suppr, extra = '', d
       suppr();
     };
   rappelFeuille = fermer;
-  const p = debut.includes('tuiles') ? F.querySelector('button') : F.querySelector('input:not([type=checkbox]),textarea');
+  const p =
+    F.querySelector('.premier') || F.querySelector('input:not([type=checkbox],[type=file]),textarea') || F.querySelector('#f-fermer');
   if (p) p.focus();
 }
 // Supprimer, avec retour possible.
-function supprimer(id) {
+function supprimer(id, dit = 'Supprimé') {
   const { ...v } = Stock.E[id];
   Stock.supprimer(id);
-  avis('Supprimé', () => Stock.mettre(id, v));
+  avis(dit, () => Stock.mettre(id, v));
   if (v.photo) oterPhotoSeule(v.photo);
 }
 // Fiche simple : crée si l'identifiant est vide, sinon modifie.
@@ -386,81 +390,10 @@ const lireBut = r =>
     : null;
 
 const Actions = {
-  plus() {
-    const voix =
-      enreg || sansMicroIci()
-        ? ''
-        : [
-            ['jour', 'list', 'Parler pour créer des tâches'],
-            ['texte', 'mic', 'Parler et écrire le texte'],
-            ...(window.MediaRecorder
-              ? [
-                  ['son', 'mic', 'Garder seulement le son'],
-                  ['tache', 'square-check', 'Une tâche en vocal'],
-                ]
-              : []),
-          ]
-            .map(([q, i, n]) => `<button type="button" ${act('vocalPlus', q)}>${ico(i, 24)}${n}</button>`)
-            .join('');
-    ouvrirFeuille(
-      {
-        titre: 'Ajouter',
-        debut: `<div class="tuiles vives">${voix}${choisirPhoto('Une tâche en photo')}</div>`,
-        champs: [
-          { id: 'texte', nom: 'Ou écris ici', type: 'long', requis: true, ex: 'Même si ce n’est pas clair' },
-          {
-            id: 'ou',
-            nom: 'Où le mettre ?',
-            type: 'choix',
-            v: 'note',
-            choix: [
-              ['note', 'À trier, je verrai plus tard'],
-              ['auj', 'À faire aujourd’hui'],
-              ['demain', 'À faire demain'],
-              ['texte', 'Idée de texte ou de rap'],
-              ['video', 'Idée de vidéo'],
-              ['reponse', 'Personne à qui répondre'],
-              ['page', 'Nouvelle page'],
-            ],
-          },
-        ],
-      },
-      r => {
-        const t = r.texte;
-        ({
-          note: () => Stock.ajouter('note', { texte: t }),
-          auj: () => creerTache({ titre: t, k: devineObjectif(t), min: 15 }),
-          demain: () => creerTache({ titre: t, k: devineObjectif(t), date: plusJours(auj(), 1), min: 15 }),
-          texte: () =>
-            Stock.ajouter('texte', {
-              titre: t.split('\n')[0].slice(0, 60),
-              corps: t,
-              genre: 'rap',
-              etat: 'idee',
-              bpm: 90,
-              modif: new Date().toISOString(),
-            }),
-          video: () => Stock.ajouter('video', { titre: t.slice(0, 200), etat: 'idee' }),
-          reponse: () => Stock.ajouter('reponse', { qui: t.slice(0, 200), par: 'whatsapp' }),
-          page: () =>
-            aller(
-              'page-' +
-                Stock.ajouter('page', {
-                  titre: t.split('\n')[0].slice(0, 100),
-                  parent: '',
-                  icone: 'file-text',
-                  teinte: '',
-                  couv: '',
-                  blocs: [{ t: 'texte', x: t.split('\n').slice(1).join('\n') }],
-                }),
-            ),
-        })[r.ou]();
-        avis('C’est noté');
-      },
-    );
-  },
   ...ActionsVoix,
   ...ActionsJour,
+  ...ActionsAjouter,
+  ...ActionsTerminees,
   ...ActionsVocal,
   ...ActionsPhoto,
   ...ActionsRecevoir,
@@ -779,12 +712,16 @@ const Actions = {
       avis('Le micro n’est pas disponible. Tu peux écrire.');
     });
   },
-  nouvelleTache(d) {
+  nouvelleTache(d, ecrit = {}) {
     ouvrirFeuille(
       {
         titre: 'Nouvelle tâche',
         ok: 'Ajouter',
-        champs: champsTache({ date: d || (jourChoisi > auj() ? jourChoisi : auj()), min: 30 }),
+        champs: champsTache({
+          date: d || (jourChoisi > auj() ? jourChoisi : auj()),
+          min: 30,
+          ...(ecrit.titre || ecrit.detail ? ecrit : {}),
+        }),
         suivi: suivreCase,
       },
       r => {

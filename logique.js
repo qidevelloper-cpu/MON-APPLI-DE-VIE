@@ -310,6 +310,21 @@ function elements(E, date, auj) {
   }
   return r.sort((a, b) => (a.heure || '99').localeCompare(b.heure || '99'));
 }
+// Tout ce qui est fait, du jour le plus récent au plus ancien : [[jour, éléments]]. sorte : tout, occ ou plus.
+function terminees(E, sorte) {
+  const r = [];
+  if (sorte !== 'plus')
+    for (const j of parType(E, 'jour'))
+      for (const [k, o] of Object.entries(j.occ || {}))
+        if (o && o.fait && OBJECTIFS.some(g => g.k === k))
+          r.push({ id: `${j.date}/${k}`, sorte: 'occ', titre: o.titre || objectif(E, k).titre, fait: o.fait, jour: o.vers || j.date });
+  if (sorte !== 'occ')
+    for (const t of parType(E, 'tache'))
+      if (t.fait) r.push({ id: t.id, sorte: 'tache', titre: t.titre, fait: t.fait, jour: t.faitLe || t.fait.slice(0, 10) });
+  const jours = {};
+  for (const x of r.sort((a, b) => a.fait.localeCompare(b.fait))) (jours[x.jour] = jours[x.jour] || []).push(x);
+  return Object.entries(jours).sort((a, b) => b[0].localeCompare(a[0]));
+}
 function prochain(liste, minutes) {
   const reste = liste.filter(x => !x.fait);
   return reste.find(x => x.heure && minutesDe(x.heure) + x.min > minutes) || reste[0] || null;

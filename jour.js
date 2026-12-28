@@ -232,15 +232,15 @@ ${ici && pub.length ? `<a class="b mot" href="#publications">${ico('video', 22)}
 ${red ? `<div class="mot">${ico('battery-low', 22)}<span class="g"><b>Journée réduite</b><br>${duree(l.filter(x => !x.fait).reduce((s, x) => s + x.min, 0))} pour ce qui reste</span></div>` : ''}
 ${v === 'matrice' ? laMatrice() : `<div class="jour ${v}">${L.length ? (v === 'simple' ? L.map(simple1).join('') : ligneDuTemps(L, listeJour === 'occ' ? plus : occ, d)) : `<p class="vide">${vide}</p>`}</div>`}
 ${v === 'matrice' || listeJour === 'plus' ? `<div class="dbl"><button ${act('nouvelleTache')}>${ico('plus', 19)}Ajouter</button><button ${act('modeRecit', 'jour')}>${ico('mic', 19)}Dire mes tâches</button>${boutonTacheVocale()}${choisirPhoto('Tâche en photo', '', 'b')}</div>` : ''}
-${
-  ici
-    ? `${
-        window.SEULE ? carteInstaller() + carteGoogle() : ''
-      }${reglerTaille()}<h3>Raccourcis</h3><div class="dbl gr4"><button ${act('enregistrer')}>${ico('mic', 19)}Ma voix</button><a class="b" href="#moment">${ico('clock', 19)}J’ai 10 minutes</a><a class="b" href="#reduite">${ico('battery-low', 19)}Journée ${
-        red ? 'complète' : 'réduite'
-      }</a><a class="b" href="#demain">${ico('moon', 19)}Préparer demain</a></div>`
-    : ''
-}</div>`;
+${lienTerminees()}${
+    ici
+      ? `${
+          window.SEULE ? carteInstaller() + carteGoogle() : ''
+        }${reglerTaille()}<h3>Raccourcis</h3><div class="dbl gr4"><button ${act('enregistrer')}>${ico('mic', 19)}Ma voix</button><a class="b" href="#moment">${ico('clock', 19)}J’ai 10 minutes</a><a class="b" href="#reduite">${ico('battery-low', 19)}Journée ${
+          red ? 'complète' : 'réduite'
+        }</a><a class="b" href="#demain">${ico('moon', 19)}Préparer demain</a></div>`
+      : ''
+  }</div>`;
 };
 
 // Une tâche : deux questions, et l'appli propose une case.
