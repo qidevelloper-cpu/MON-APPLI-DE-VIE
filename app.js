@@ -116,6 +116,7 @@ function ouvrirFeuille({ titre, champs, ok = 'Enregistrer', suppr, extra = '', d
         v = c.v ?? '';
       if (c.type === 'long')
         return `<label for="${id}">${h(c.nom)}<textarea id="${id}" placeholder="${h(c.ex || '')}">${h(v)}</textarea></label>`;
+      if (c.type === 'duree') return champDuree(c, id);
       if (c.type === 'choix')
         return `<label for="${id}">${h(c.nom)}<select id="${id}">${c.choix.map(([a, b]) => `<option value="${h(a)}" ${a === v ? 'selected' : ''}>${h(b)}</option>`).join('')}</select></label>`;
       if (c.type === 'oui')
@@ -153,15 +154,17 @@ function ouvrirFeuille({ titre, champs, ok = 'Enregistrer', suppr, extra = '', d
     for (const c of champs) {
       const e = F.querySelector('#f-' + c.id);
       r[c.id] =
-        c.type === 'oui'
-          ? e.checked
-          : c.type === 'ouinon'
-            ? (o => (o ? o.dataset.o === '1' : null))(e.querySelector('[aria-pressed=true]'))
-            : c.type === 'jours'
-              ? [...e.children].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => +b.dataset.j)
-              : c.type === 'number'
-                ? Math.max(0, Math.min(9999, Math.round(+e.value || 0)))
-                : e.value.trim();
+        c.type === 'duree'
+          ? lireDuree(e)
+          : c.type === 'oui'
+            ? e.checked
+            : c.type === 'ouinon'
+              ? (o => (o ? o.dataset.o === '1' : null))(e.querySelector('[aria-pressed=true]'))
+              : c.type === 'jours'
+                ? [...e.children].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => +b.dataset.j)
+                : c.type === 'number'
+                  ? Math.max(0, Math.min(9999, Math.round(+e.value || 0)))
+                  : e.value.trim();
     }
     return r;
   };
@@ -206,6 +209,7 @@ function ouvrirFeuille({ titre, champs, ok = 'Enregistrer', suppr, extra = '', d
       }
     }
   };
+  for (const c of champs) if (c.type === 'duree') brancherDuree(F.querySelector('#f-' + c.id));
   F.querySelector('#f-fermer').onclick = fermer;
   if (suppr)
     F.querySelector('#f-suppr').onclick = () => {
@@ -213,7 +217,7 @@ function ouvrirFeuille({ titre, champs, ok = 'Enregistrer', suppr, extra = '', d
       suppr();
     };
   rappelFeuille = fermer;
-  const p = debut ? F.querySelector('button') : F.querySelector('input:not([type=checkbox]),textarea');
+  const p = debut.includes('tuiles') ? F.querySelector('button') : F.querySelector('input:not([type=checkbox]),textarea');
   if (p) p.focus();
 }
 // Supprimer, avec retour possible.
@@ -389,7 +393,9 @@ const Actions = {
             'vocalPlus',
             'texte',
           )}>${ico('mic', 24)}Parler et écrire le texte</button>${
-            window.MediaRecorder ? `<button type="button" ${act('vocalPlus', 'son')}>${ico('mic', 24)}Garder seulement le son</button>` : ''
+            window.MediaRecorder
+              ? `<button type="button" ${act('vocalPlus', 'son')}>${ico('mic', 24)}Garder seulement le son</button><button type="button" ${act('vocalPlus', 'tache')}>${ico('square-check', 24)}Une tâche en vocal</button>`
+              : ''
           }</div>`;
     ouvrirFeuille(
       {
@@ -450,6 +456,7 @@ const Actions = {
   },
   ...ActionsVoix,
   ...ActionsJour,
+  ...ActionsVocal,
   ...ActionsRecevoir,
   ouvrir: v => aller(v),
   cocher(id) {
@@ -481,10 +488,13 @@ const Actions = {
         : `<button type="button" class="gros clair" data-a="commencerFeuille" data-v="${h(id)}">${ico('play')}Commencer maintenant</button>`;
     if (x.sorte === 'tache') {
       const t = Stock.E[id];
-      return ouvrirFeuille({ titre: 'Modifier', champs: champsTache(t), extra: part, suivi: suivreCase, suppr: () => supprimer(id) }, r => {
-        changerTache(id, r);
-        avis('Enregistré');
-      });
+      return ouvrirFeuille(
+        { titre: 'Modifier', champs: champsTache(t), debut: boutonVocal(t), extra: part, suivi: suivreCase, suppr: () => supprimer(id) },
+        r => {
+          changerTache(id, r);
+          avis('Enregistré');
+        },
+      );
     }
     ouvrirFeuille(
       {
@@ -791,7 +801,7 @@ const Actions = {
           { id: 'titre', nom: 'La séance', v: g.titre, requis: true },
           { id: 'jours', nom: 'Jours', type: 'jours', v: g.jours },
           { id: 'heure', nom: 'Heure', type: 'time', v: g.heure, requis: true },
-          { id: 'min', nom: 'Durée en minutes', type: 'number', v: g.min, requis: true },
+          { id: 'min', nom: 'Combien de temps ?', type: 'duree', v: g.min, requis: true },
           { id: 'petit', nom: 'Version courte', v: g.petit, requis: true },
           { id: 'petitMin', nom: 'Durée courte en minutes', type: 'number', v: g.petitMin, requis: true },
           { id: 'lien', nom: 'Lien de l’appli (facultatif)', type: 'url', v: g.lien, ex: 'https://' },
@@ -1123,7 +1133,7 @@ const Actions = {
           { id: 'titre', nom: `Pour « ${n.texte} »`, requis: true, ex: 'Une action de 15 minutes' },
           { id: 'k', nom: 'Objectif', type: 'choix', choix: choixObj(), v: devineObjectif(n.texte) || '' },
           { id: 'date', nom: 'Jour', type: 'date', v: auj(), requis: true },
-          { id: 'min', nom: 'Durée en minutes', type: 'number', v: 15 },
+          { id: 'min', nom: 'Combien de temps ?', type: 'duree', v: 15 },
         ],
         suppr: () => supprimer(id),
       },

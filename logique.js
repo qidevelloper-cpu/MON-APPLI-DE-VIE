@@ -242,6 +242,8 @@ function elementTache(t, date, auj, reduit) {
     retard: !t.fait && date === auj && (t.limite ? auj > t.limite : !!t.date && t.date < auj),
     projet: t.projet,
     limite: t.limite || '',
+    vocal: t.vocal || '',
+    detail: t.detail || '',
   };
 }
 function matrice(E, auj) {

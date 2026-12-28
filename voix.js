@@ -270,8 +270,9 @@ const ActionsVoix = {
       morceaux: [],
       type: '',
       pour: ['jour', 'but'].includes(pour) ? pour : '',
-      sansTexte: pour === 'son',
-      ia: pour !== 'son' && iaVoix() && !!window.MediaRecorder,
+      sansTexte: ['son', 'tache'].includes(pour),
+      tache: pour === 'tache',
+      ia: !['son', 'tache'].includes(pour) && iaVoix() && !!window.MediaRecorder,
     });
     // Les deux demandes partent dans le geste de la personne, sans attente avant.
     // Gemini écrit à la fin, à partir du son. Sur Android, on lui laisse donc tout le micro.
@@ -391,6 +392,9 @@ const ActionsVoix = {
       mots = (await ActionsVoix.ecrireVoix(id)) || t;
       if (!e.pour) return;
       if (route()[0] !== 'vocal') return;
+    } else if (e.tache) {
+      rendre(true);
+      return ActionsVocal.tacheVocale(id);
     } else if (!e.pour) {
       aller('vocal-' + id);
       return avis(e.sansTexte ? 'Son gardé, sans texte' : 'Enregistré');
@@ -421,6 +425,9 @@ const ActionsVoix = {
           { id: 'titre', nom: 'Titre', v: Stock.E[id].titre, requis: true },
           { id: 'k', nom: 'Objectif', type: 'choix', choix: choixObj(), v: Stock.E[id].k || '' },
         ],
+        extra: tachesDuVocal(id).length
+          ? '<p class="intro">Une tâche utilise ce vocal. Si tu le supprimes, la tâche reste, sans le son.</p>'
+          : '',
         suppr: () => ActionsVoix.oterVoix(id),
       },
       r => {
@@ -431,6 +438,7 @@ const ActionsVoix = {
   },
   oterVoix(id) {
     const son = Stock.E[id].son;
+    if (ecouteEnCours.id === id) arreterEcoute();
     supprimer(id);
     aller('voix');
     // Le son part pour de bon seulement si la personne n'a pas touché « Annuler ».
@@ -554,7 +562,7 @@ Object.assign(Ecrans, {
             !enreg.fin && enreg.ecrit && enreg.sonSu && !enreg.rec && !enreg.pour
               ? '<p>Le texte s’écrit. Le son ne peut pas être gardé ici.</p>'
               : ''
-          }<button class="gros" ${act('arreterVoix')} ${enreg.fin ? 'disabled' : ''}>${ico('square')}${enreg.pour ? 'Arrêter et créer les tâches' : 'Arrêter et garder'}</button></section>`
+          }<button class="gros" ${act('arreterVoix')} ${enreg.fin ? 'disabled' : ''}>${ico('square')}${enreg.pour ? 'Arrêter et créer les tâches' : enreg.tache ? 'Arrêter et donner un titre' : 'Arrêter et garder'}</button></section>`
         : `<h1>Ma voix</h1><p class="intro">Parle. L’appli garde le son et écrit ce que tu dis.</p>${
             sansMicro
               ? '<p class="intro alerte">Le micro n’est pas disponible ici. Ouvre l’appli dans Chrome, sur ton téléphone ou ton ordinateur.</p>'
@@ -567,7 +575,7 @@ Object.assign(Ecrans, {
     const v = Stock.E[id];
     if (!v || v.type !== 'vocal') return this.voix();
     const s = sonsLocaux.get(id),
-      src = s ? s.url : /^[\w-]{8,64}$/.test(v.son || '') ? '/_blob/' + v.son : '';
+      src = sourceSon(id);
     return `${retour('voix', 'Ma voix')}${entete({
       ton: 'v',
       icone: 'mic',
@@ -582,6 +590,7 @@ ${src ? `<audio controls preload="metadata" src="${h(src)}"></audio>` : '<p clas
           ? `<p class="alerte">${h(s.erreur || 'Le son est seulement sur cet écran. Il sera perdu si tu fermes l’appli.')}</p>${coffre ? `<button class="lien" ${act('renvoyerSon', id)}>Réessayer</button>` : ''}`
           : ''
     }
+${ajouterVocal(id)}
 <h3>En faire quelque chose</h3><div class="tuiles vives"><button ${act(
       'voixVers',
       id,
@@ -591,12 +600,13 @@ ${src ? `<audio controls preload="metadata" src="${h(src)}"></audio>` : '<p clas
       id,
       'copier',
     )}>${ico('copy', 24)}Copier</button></div>
+${lignesDuVocal(id)}
 <h3>Le texte</h3>${
       ecriture === id
         ? '<section class="carte" role="status"><strong>Gemini écrit ton texte…</strong><p>Reste sur cette page quelques secondes.</p></section>'
         : `${
             iaVoix() && src
-              ? `<button class="gros${v.texte ? ' clair' : ''}" ${act('ecrireVoix', id)}>${ico('file-text')}${v.texte ? 'Réécrire depuis le son' : 'Écrire le texte'}</button>`
+              ? `<button class="gros second" ${act('ecrireVoix', id)}>${ico('file-text')}${v.texte ? 'Réécrire depuis le son' : 'Écrire le texte'}</button>`
               : ''
           }<textarea class="texte court" id="corps" data-auto="${h(id)}" data-champ="texte" aria-label="Texte de l’enregistrement" placeholder="${
             v.texte

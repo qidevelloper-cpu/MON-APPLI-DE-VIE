@@ -57,7 +57,7 @@ const Ecrans = {
       E = Stock.E;
     const aides = {
       biz: () =>
-        `<h3>Pendant la sortie</h3><div class="carte"><small>Phrase pour commencer</small><strong style="font-size:18px">${h(
+        `<h3>Pendant la sortie</h3><div class="carte"><small>Phrase pour commencer</small><strong style="font-size:calc(18px*var(--tz))">${h(
           (E['objectif-biz'] || {}).phrase || 'Bonjour, je propose un service qui peut vous aider. Vous avez deux minutes ?',
         )}</strong><button class="lien" ${act('phrase')}>${ico('pencil', 18)}Changer la phrase</button></div>${plusLigne('nouveauContact', '', 'Noter une personne rencontrée')}`,
       mus: () => `<a class="b gros" href="#textes">Ouvrir mes textes</a>`,
@@ -181,7 +181,7 @@ ${
     )} aria-label="30 minutes de moins">−</button><span class="g">Mon temps libre demain</span><button class="rond" ${act('libre', d, libre + 30)} aria-label="30 minutes de plus">${ico('plus')}</button></div>
 ${
   c
-    ? `<div class="carte"><strong style="font-size:18px">Déplacer « ${h(c.titre)} » ?</strong><small>${
+    ? `<div class="carte"><strong style="font-size:calc(18px*var(--tz))">Déplacer « ${h(c.titre)} » ?</strong><small>${
         c.siPossible ? 'Tu l’as notée « si possible »' : `Cela libère ${duree(c.min)}`
       }</small><div class="puces"><button class="on" ${act('deplacer', c.id, plusJours(d, 1))}>Oui, ${JOURS[jourSemaine(plusJours(d, 1)) - 1]}</button><button ${act('reduire', d, (E['jour-' + d] || {}).reduit ? '' : '1')}>${
         (E['jour-' + d] || {}).reduit ? 'Journée complète' : 'Réduire la journée'
@@ -213,7 +213,7 @@ ${
       .join('')}</div>
 ${
   bas
-    ? `<div class="carte"><strong style="font-size:18px">${h(bas.g.nom)} : ${bas.cases.filter(c => c === 'M').length} manqué${
+    ? `<div class="carte"><strong style="font-size:calc(18px*var(--tz))">${h(bas.g.nom)} : ${bas.cases.filter(c => c === 'M').length} manqué${
         bas.cases.filter(c => c === 'M').length > 1 ? 's' : ''
       }</strong><small>Change l’heure ou les jours pour que ce soit tenable.</small><a class="b lien" href="#objectif-${bas.g.k}">Ajuster cet objectif${ico('chevron-right')}</a></div>`
     : ''
@@ -343,13 +343,13 @@ ${sousPages(k)}
             n = e => t.filter(x => x.statut === e).length,
             s = t.find(x => x.statut === 'encours') || t.find(x => x.statut === 'averifier') || t.find(x => x.statut === 'afaire'),
             j = p.vu ? Math.round((versDate(auj()) - versDate(p.vu)) / 864e5) : null;
-          return `<a class="b li" href="#projet-${p.id}"><span class="g"><span class="deux"><strong style="font-size:18px">${h(p.nom)}</strong><small>${t.length ? `${n('fait')} sur ${t.length}` : ''}</small></span>${
+          return `<a class="b li" href="#projet-${p.id}"><span class="g"><span class="deux"><strong style="font-size:calc(18px*var(--tz))">${h(p.nom)}</strong><small>${t.length ? `${n('fait')} sur ${t.length}` : ''}</small></span>${
             t.length
               ? `<span class="etats">${Object.entries(ETATS)
                   .map(([e, [, c]]) => (n(e) ? `<i style="flex:${n(e)};background:${c}"></i>` : ''))
                   .join('')}</span>`
               : ''
-          }<strong style="font-size:15px">${s ? 'Ensuite : ' + h(s.titre) : 'Ajoute la prochaine tâche'}</strong>${
+          }<strong style="font-size:calc(15px*var(--tz))">${s ? 'Ensuite : ' + h(s.titre) : 'Ajoute la prochaine tâche'}</strong>${
             j !== null
               ? `<small class="${j > 9 ? 'alerte' : ''}">Ouvert ${j === 0 ? 'aujourd’hui' : j === 1 ? 'hier' : `il y a ${j} jours`}</small>`
               : ''
@@ -421,7 +421,7 @@ ${sousPages(k)}
         t =>
           `<div class="carte"><small>${h(
             (Stock.E[t.projet] || {}).nom || nomObj(t.k),
-          )}</small><strong style="font-size:18px">${h(t.titre)}</strong>${
+          )}</small><strong style="font-size:calc(18px*var(--tz))">${h(t.titre)}</strong>${
             t.detail ? `<small>${h(t.detail)}</small>` : ''
           }<button class="gros" ${act('approuver', t.id)}>${ico('check')}J’approuve</button><div class="puces"><button ${act('changer', t.id)}>Dire quoi changer</button></div></div>`,
       )
@@ -438,7 +438,7 @@ ${sousPages(k)}
       .map((n, i) =>
         i
           ? ''
-          : `<div class="carte"><strong style="font-size:18px">« ${h(n.texte)} »</strong><small>Noté ${dateCourte(
+          : `<div class="carte"><strong style="font-size:calc(18px*var(--tz))">« ${h(n.texte)} »</strong><small>Noté ${dateCourte(
               versTexte(new Date(n.cree)),
               auj(),
             )}</small><p style="margin-top:12px;font-weight:600">Quel serait le premier petit geste ?</p><div class="puces"><button class="on" ${act('eclaircir', n.id)}>Je sais, on y va</button><button ${act('noteTard', n.id)}>Plus tard</button><button ${act('noteOublier', n.id)}>Laisser tomber</button></div></div>`,
@@ -532,7 +532,7 @@ ${
     ? `<h3>${L.trouve.length ? `${L.trouve.length} ${L.trouve.length > 1 ? 'personnes attendent' : 'personne attend'} ta réponse` : 'Personne n’attend de réponse'}</h3>${L.trouve
         .map(
           (x, i) =>
-            `<div class="carte"><span class="deux"><strong style="font-size:18px">${h(x.qui)}</strong>${x.urgent ? '<b class="alerte">Urgent</b>' : ''}</span><p>${h(x.resume)}</p>${
+            `<div class="carte"><span class="deux"><strong style="font-size:calc(18px*var(--tz))">${h(x.qui)}</strong>${x.urgent ? '<b class="alerte">Urgent</b>' : ''}</span><p>${h(x.resume)}</p>${
               x.brouillon ? `<p class="bulle">${h(x.brouillon)}</p>` : ''
             }<div class="puces"><button class="on" ${act('garderLu', i)}>Ajouter à mes réponses</button><button ${act('ignorerLu', i)}>Ignorer</button></div></div>`,
         )
@@ -634,7 +634,7 @@ ${ok.length ? `<h3>Déjà publiées</h3><div class="liste">${ok.map(x => ligne({
     return `${retour('aujourdhui', 'Aujourd’hui')}<h1>Réglages</h1><div class="liste">${ligne({
       k: null,
       nomIcone: 'palette',
-      t: 'Mes couleurs',
+      t: 'Couleurs et taille du texte',
       s: `${PALETTES[palette()][0]}, ${MODES[mode()].toLowerCase()}`,
       href: 'couleurs',
     })}${ligne({
@@ -701,7 +701,7 @@ const Details = {
       [n(['interesse']), 'intéressées'],
       [n(['client']), 'clients'],
     ]
-      .map(([x, t]) => `<div><b class="an" style="font-size:28px">${x}</b>${t}</div>`)
+      .map(([x, t]) => `<div><b class="an" style="font-size:calc(28px*var(--tz))">${x}</b>${t}</div>`)
       .join('')}</div><h3>Mes contacts</h3>${vues('contacts', {
       items: tri(c),
       titre: 'nom',
@@ -812,7 +812,7 @@ const Details = {
     }</div>${plusLigne('livre', '', 'Ajouter un livre ou un document')}
 ${
   v
-    ? `<h3>T’en souviens-tu ?</h3><div class="carte"><small>Noté ${dateCourte(v.date, auj())}${v.livre ? `, ${h(v.livre)}` : ''}</small><strong style="font-size:18px">${
+    ? `<h3>T’en souviens-tu ?</h3><div class="carte"><small>Noté ${dateCourte(v.date, auj())}${v.livre ? `, ${h(v.livre)}` : ''}</small><strong style="font-size:calc(18px*var(--tz))">${
         montre === v.id ? h(v.texte) : 'Essaie de retrouver ton idée avant de regarder.'
       }</strong><div class="puces">${
         montre === v.id

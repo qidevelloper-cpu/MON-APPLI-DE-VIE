@@ -21,7 +21,14 @@ function tacheRecue(t, k, id) {
   if (!p) return null;
   // Sans jour dit, la tâche reste sans date : elle attend dans « Planifier », pas dans la journée.
   const sansDate = !t.date || t.date !== p.date;
-  return { ...p, id, k: p.k || k || null, date: sansDate ? '' : p.date, important: p.important ?? true, urgent: p.urgent ?? (p.limite ? null : false) };
+  return {
+    ...p,
+    id,
+    k: p.k || k || null,
+    date: sansDate ? '' : p.date,
+    important: p.important ?? true,
+    urgent: p.urgent ?? (p.limite ? null : false),
+  };
 }
 const quandRecue = t =>
   [

@@ -400,12 +400,12 @@ Ecrans.programmer = function (id) {
         const o = OUTILS[r],
           on = estProg(x, r),
           a = on || x.faite ? '' : delai(x, r);
-        return `<div class="carte"><span class="deux"><strong style="font-size:18px">${RESEAUX[r][0]}</strong>${on ? tag('Programmée', TEINTES.publiee) : ''}</span>${a ? `<p class="alerte" style="margin-top:6px">${a}</p>` : ''}${lienOutil(
+        return `<div class="carte"><span class="deux"><strong style="font-size:calc(18px*var(--tz))">${RESEAUX[r][0]}</strong>${on ? tag('Programmée', TEINTES.publiee) : ''}</span>${a ? `<p class="alerte" style="margin-top:6px">${a}</p>` : ''}${lienOutil(
           x,
           r,
           'gros col',
           `Programmer sur ${RESEAUX[r][0]}`,
-        )}<p class="intro" style="font-size:15px">${o.aide}</p><div class="puces"><button ${act('programmee', id, r)} aria-pressed="${on}">${
+        )}<p class="intro" style="font-size:calc(15px*var(--tz))">${o.aide}</p><div class="puces"><button ${act('programmee', id, r)} aria-pressed="${on}">${
           on ? ico('check', 18) + 'C’est programmé' : 'J’ai fini de programmer'
         }</button></div></div>`;
       })

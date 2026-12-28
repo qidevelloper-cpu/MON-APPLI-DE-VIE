@@ -12,8 +12,23 @@ const reglage = c => (Stock.E.reglages || {})[c],
   regler = x => Stock.mettre('reglages', { type: 'reglages', ...x });
 const palette = () => (PALETTES[reglage('palette')] ? reglage('palette') : 'eclat'),
   mode = () => (MODES[reglage('mode')] ? reglage('mode') : 'sombre');
+// Taille du texte : elle suit la personne dans toute l'appli, entre deux limites qui gardent les écrans lisibles.
+const TAILLES = [0.9, 1, 1.12, 1.25, 1.4],
+  GROS_TEXTE = 1.25;
+const taille = () => (TAILLES.includes(reglage('taille')) ? reglage('taille') : 1);
+const reglerTaille = () => {
+  const i = TAILLES.indexOf(taille());
+  return `<div class="tailles" role="group" aria-label="Taille du texte"><span class="g"><strong>Taille du texte</strong><small role="status">${Math.round(
+    taille() * 100,
+  )} %</small></span><button ${act('taille', -1)} aria-label="Réduire le texte" ${i === 0 ? 'disabled' : ''}>A−</button><button ${act('taille', 1)} aria-label="Agrandir le texte" ${
+    i === TAILLES.length - 1 ? 'disabled' : ''
+  }>A+</button></div>`;
+};
 function appliquerTheme() {
   const d = document.documentElement;
+  d.style.setProperty('--tz', taille());
+  // Un petit écran manque de place plus tôt : la largeur compte autant que la taille choisie.
+  d.toggleAttribute('data-gros', (taille() * 390) / Math.min(innerWidth, 520) >= GROS_TEXTE);
   d.dataset.palette = palette();
   d.dataset.mode = mode();
   const m = document.querySelector('meta[name=theme-color]');
@@ -40,6 +55,8 @@ const dansJours = d => {
         ? 'demain'
         : `${versDate(d).getDate()} ${MOIS[versDate(d).getMonth()]}${n < 10 ? `, dans ${n} jours` : ''}`;
 };
+// Ce qu'il faut faire réellement : le début ici, tout le texte dans la fiche.
+const noteTache = x => (x.detail ? `<span class="note2">${h(x.detail)}</span>` : '');
 function evenement(x) {
   const d = x.heure ? minutesDe(x.heure) : 0;
   return `<div class="ev ${x.fait ? 'fait' : ''}" ${ton(x)}><time>${h(x.heure)}</time><span class="pil" style="min-height:${Math.min(
@@ -47,7 +64,9 @@ function evenement(x) {
     Math.max(58, 44 + x.min * 0.5),
   )}px">${ico(iconeDe(x.k), 24)}</span><button class="tx" ${act('detail', x.id)}><small>${
     x.heure ? `${h(x.heure)} à ${enHeure(d + x.min)} (${duree(x.min)})` : duree(x.min)
-  }</small><strong>${h(x.titre)}</strong><em>${h(nomObj(x.k))}${x.retard ? ', en retard' : x.siPossible ? ', si possible' : ''}${x.limite && !x.fait ? `, limite ${dansJours(x.limite)}` : ''}</em></button>${boutonCoche(x)}</div>`;
+  }</small><strong>${h(x.titre)}</strong><em>${h(nomObj(x.k))}${
+    x.retard ? ', en retard' : x.siPossible ? ', si possible' : ''
+  }${x.limite && !x.fait ? `, limite ${dansJours(x.limite)}` : ''}</em>${noteTache(x)}</button>${boutonCoche(x)}${boutonVocal(x)}</div>`;
 }
 // Entre deux choses : ce que l'autre liste contient, et le temps vraiment libre.
 function ligneDuTemps(l, autres, d) {
@@ -79,7 +98,7 @@ function ligneDuTemps(l, autres, d) {
   );
 }
 const simple1 = x =>
-  `<div class="si ${x.fait ? 'fait' : ''}" ${ton(x)}>${boutonCoche(x)}<button class="g" ${act('detail', x.id)}><strong>${h(x.titre)}</strong></button></div>`;
+  `<div class="si ${x.fait ? 'fait' : ''}" ${ton(x)}>${boutonCoche(x)}<button class="g" ${act('detail', x.id)}><strong>${h(x.titre)}</strong></button>${boutonVocal(x)}</div>`;
 const carteListe = (s, nom, i, l) => {
   const f = l.filter(x => x.fait).length,
     on = vueJour() !== 'matrice' && listeJour === s;
@@ -89,34 +108,48 @@ const carteListe = (s, nom, i, l) => {
 };
 
 let toutesCases = false;
+const vueMatrice = () => (reglage('vueMatrice') === 'simple' ? 'simple' : 'details');
+// Le jour et l'heure, en mots. Vide si la tâche n'a ni l'un ni l'autre.
+function quandTache(t) {
+  const j = t.sorte === 'occ' ? auj() : t.date;
+  return j ? majuscule(dateCourte(j, auj())) + (t.heure ? ` à ${t.heure}` : '') : t.heure ? `À ${t.heure}` : '';
+}
+function detailsCase(x) {
+  const quand = quandTache(x),
+    limite = x.limite
+      ? `<em class="${x.bouge ? 'mv' : ''}">${ico(x.bouge ? 'arrow-left' : 'calendar-days', 14, 2.4)}<span>Limite : ${dansJours(x.limite)}</span></em>`
+      : x.retard
+        ? '<em class="mv">En retard</em>'
+        : '';
+  return `${quand ? `<em class="qd">${ico('clock', 14, 2.4)}<span>${h(quand)}</span></em>` : '<em>Sans jour</em>'}<em>${duree(x.min)}</em>${limite}${noteTache(x)}`;
+}
+const ligneCase = x =>
+  `<div class="qi" ${ton(x)}>${boutonCoche(x)}<button class="g" ${act('detail', x.id)}><strong>${h(x.titre)}</strong>${
+    vueMatrice() === 'details' ? detailsCase(x) : ''
+  }</button>${boutonVocal(x)}</div>`;
+function laCase(c, l) {
+  const [n, s, i] = CASES[c],
+    v = toutesCases ? l : l.slice(0, 6);
+  return `<section class="q-${c}"><header>${ico(i, 19)}<strong>${n}</strong></header><small>${s}</small>${
+    v.map(ligneCase).join('') || '<p class="vide">Rien ici</p>'
+  }${l.length > v.length ? `<button class="lien" ${act('toutesCases')}>Voir les ${l.length}</button>` : ''}</section>`;
+}
 function laMatrice() {
   const M = matrice(Stock.E, auj()),
-    nom = c => {
-      const [n, s, i] = CASES[c],
-        l = M[c],
-        v = toutesCases ? l : l.slice(0, 6);
-      return `<section class="q-${c}"><header>${ico(i, 19)}<strong>${n}</strong></header><small>${s}</small>${
-        v
-          .map(
-            x =>
-              `<div class="qi" ${ton(x)}>${boutonCoche(x)}<button class="g" ${act('detail', x.id)}><strong>${h(x.titre)}</strong>${
-                x.limite
-                  ? `<em class="${x.bouge ? 'mv' : ''}">${ico(x.bouge ? 'arrow-left' : 'calendar-days', 14, 2.4)}<span>${majuscule(dansJours(x.limite))}</span></em>`
-                  : x.retard
-                    ? '<em class="mv">En retard</em>'
-                    : ''
-              }</button></div>`,
-          )
-          .join('') || '<p class="vide">Rien ici</p>'
-      }${l.length > v.length ? `<button class="lien" ${act('toutesCases')}>Voir les ${l.length}</button>` : ''}</section>`;
-    };
-  return `<div class="axe"><span>Urgent</span><span>Pas urgent</span></div><div class="mw"><div class="axv"><span>Important</span><span>Pas important</span></div><div class="mat">${[
+    vues = [
+      ['simple', 'Simple'],
+      ['details', 'Détails'],
+    ];
+  return `<small class="vmt">Dans la matrice, montrer :</small><div class="puces vm" role="group" aria-label="Affichage de la matrice">${vues
+    .map(([k, n]) => `<button ${act('vueMatrice', k)} aria-pressed="${k === vueMatrice()}">${n}</button>`)
+    .join('')}</div>
+<div class="axe"><span>Urgent</span><span>Pas urgent</span></div><div class="mw"><div class="axv"><span>Important</span><span>Pas important</span></div><div class="mat">${[
     'faire',
     'planifier',
     'expedier',
     'laisser',
   ]
-    .map(nom)
+    .map(c => laCase(c, M[c]))
     .join('')}</div></div>
 <div class="leg mil2"><span><i class="ob"></i>Obligatoire</span><span data-ton="v"><i class="ob"></i>Ajoutée</span></div>`;
 }
@@ -198,12 +231,12 @@ ${ici && nv ? `<a class="b mot" href="#verifier">${ico('eye', 22)}<span class="g
 ${ici && pub.length ? `<a class="b mot" href="#publications">${ico('video', 22)}<span class="g"><b>${pluriel(pub.length, 'publication', 'publications')} à faire</b><br>${h(pub[0].titre)}</span>${ico('chevron-right')}</a>` : ''}
 ${red ? `<div class="mot">${ico('battery-low', 22)}<span class="g"><b>Journée réduite</b><br>${duree(l.filter(x => !x.fait).reduce((s, x) => s + x.min, 0))} pour ce qui reste</span></div>` : ''}
 ${v === 'matrice' ? laMatrice() : `<div class="jour ${v}">${L.length ? (v === 'simple' ? L.map(simple1).join('') : ligneDuTemps(L, listeJour === 'occ' ? plus : occ, d)) : `<p class="vide">${vide}</p>`}</div>`}
-${v === 'matrice' || listeJour === 'plus' ? `<div class="dbl"><button ${act('nouvelleTache')}>${ico('plus', 19)}Ajouter</button><button ${act('modeRecit', 'jour')}>${ico('mic', 19)}Dire mes tâches</button></div>` : ''}
+${v === 'matrice' || listeJour === 'plus' ? `<div class="dbl"><button ${act('nouvelleTache')}>${ico('plus', 19)}Ajouter</button><button ${act('modeRecit', 'jour')}>${ico('mic', 19)}Dire mes tâches</button>${boutonTacheVocale()}</div>` : ''}
 ${
   ici
     ? `${
         window.SEULE ? carteInstaller() + carteGoogle() : ''
-      }<h3>Raccourcis</h3><div class="dbl gr4"><button ${act('enregistrer')}>${ico('mic', 19)}Ma voix</button><a class="b" href="#moment">${ico('clock', 19)}J’ai 10 minutes</a><a class="b" href="#reduite">${ico('battery-low', 19)}Journée ${
+      }${reglerTaille()}<h3>Raccourcis</h3><div class="dbl gr4"><button ${act('enregistrer')}>${ico('mic', 19)}Ma voix</button><a class="b" href="#moment">${ico('clock', 19)}J’ai 10 minutes</a><a class="b" href="#reduite">${ico('battery-low', 19)}Journée ${
         red ? 'complète' : 'réduite'
       }</a><a class="b" href="#demain">${ico('moon', 19)}Préparer demain</a></div>`
     : ''
@@ -221,6 +254,13 @@ const AVANT = [
 const urgentVu = t => (t.limite && t.titre ? classer(t, auj()).urgent : (t.urgent ?? null));
 const champsTache = t => [
   { id: 'titre', nom: 'Quoi ?', v: t.titre, requis: true },
+  {
+    id: 'detail',
+    nom: 'Détails (facultatif)',
+    type: 'long',
+    v: t.detail,
+    ex: 'Ce que je dois faire réellement, étape par étape',
+  },
   { id: 'important', nom: 'C’est important ?', aide: 'Est-ce que ça fait avancer un de mes objectifs ?', type: 'ouinon', v: t.important },
   {
     id: 'urgent',
@@ -234,9 +274,10 @@ const champsTache = t => [
   { id: 'avant', nom: 'Elle devient urgente', type: 'choix', v: String(t.avant || 2), choix: AVANT },
   { id: 'k', nom: 'Objectif', type: 'choix', choix: choixObj(), v: t.k || '' },
   { id: 'date', nom: 'Jour où je la fais', type: 'date', v: t.date },
-  { id: 'heure', nom: 'Heure (facultatif)', type: 'time', v: t.heure },
-  { id: 'min', nom: 'Durée en minutes', type: 'number', v: t.min || 30 },
+  { id: 'heure', nom: 'À quelle heure ? (facultatif)', type: 'time', v: t.heure },
+  { id: 'min', nom: 'Combien de temps ?', type: 'duree', v: t.min || 30 },
   { id: 'siPossible', nom: 'Seulement si possible', type: 'oui', v: t.siPossible },
+  ...champVocal(t),
 ];
 function suivreCase(F, r) {
   F.querySelector('[for=f-avant]').hidden = !r.limite;
@@ -262,6 +303,8 @@ const creerTache = (t, plus = {}) =>
     heure: t.heure || '',
     min: t.min || 30,
     siPossible: !!t.siPossible,
+    ...(t.vocal ? { vocal: t.vocal } : {}),
+    ...(t.detail ? { detail: t.detail } : {}),
     statut: 'afaire',
     ...champsCase(t),
     ...plus,
@@ -673,7 +716,7 @@ function teteObjectif(E, g) {
   }${action ? `<button ${act(action)}>${ico('plus', 20)}${nom}</button>` : `<button ${act('rythme', k)}>${ico('clock', 19)}Mon rythme</button>`}</div>`;
 }
 Ecrans.couleurs = function () {
-  return `${retour('reglages', 'Réglages')}<h1>Mes couleurs</h1><p class="intro">Touche une carte pour changer toute l’appli.</p><div class="pals">${Object.entries(
+  return `${retour('reglages', 'Réglages')}<h1>Apparence</h1>${reglerTaille()}<h3>Mes couleurs</h3><p class="intro">Touche une carte pour changer toute l’appli.</p><div class="pals">${Object.entries(
     PALETTES,
   )
     .map(
@@ -706,6 +749,14 @@ const ActionsJour = {
     jourChoisi = auj();
     regler({ vueJour: 'matrice' });
     aller('aujourdhui');
+  },
+  vueMatrice(v) {
+    regler({ vueMatrice: v });
+    rendre(true);
+  },
+  taille(sens) {
+    regler({ taille: TAILLES[Math.max(0, Math.min(TAILLES.length - 1, TAILLES.indexOf(taille()) + +sens))] });
+    rendre(true);
   },
   toutesCases() {
     toutesCases = true;
