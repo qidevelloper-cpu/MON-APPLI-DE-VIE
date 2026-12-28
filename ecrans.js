@@ -19,7 +19,7 @@ const Ecrans = {
   aujourdhui() {
     const E = Stock.E, d = auj(), l = elements(E, d, d), faits = l.filter(x => x.fait), reste = l.filter(x => !x.fait), p = prochain(l, maintenant()), red = (E['jour-' + d] || {}).reduit, v = aVerifier().length;
     const total = reste.reduce((a, x) => a + x.min, 0), n = seance && !p ? null : p, g = n && objectif(E, n.k);
-    const pub = parType(E, 'publication').filter(x => !x.faite && x.date && x.date <= d && !toutProg(x));
+    const pub = parType(E, 'publication').filter(x => !x.faite && x.date && x.date <= d && !toutProg(x)), oblig = l.filter(x => x.sorte === 'occ'), plus = l.filter(x => x.sorte !== 'occ');
     return `${entete({ style: '--c:#B9500F', couv: paysage(maintenant(), l), icone: phase(maintenant()) === 'nuit' ? 'moon' : 'sun', sur: majuscule(dateLongue(d)), titre: !l.length ? 'Rien de prévu' : !reste.length ? 'Tout est fait' : `${faits.length} ${faits.length > 1 ? 'faites' : 'faite'}, ${reste.length} à tenir`, fin: `<a class="b rond" href="#reglages" aria-label="Réglages">${ico('settings', 22)}</a>` })}
 ${Stock.erreur || Stock.etat === 'lent' ? `<p class="intro alerte">${h(Stock.erreur || 'Ton compte ne répond pas encore. Tes changements restent sur cet appareil.')}</p>` : ''}
 ${seance ? `<section class="main" style="${coul(seance.k)}"><div class="eti">${ico('timer', 18)}Séance en cours</div><h2>${h(seance.titre)}</h2><a class="b gros" href="#seance">${ico('play')}Revenir à la séance</a></section>`
@@ -29,7 +29,8 @@ ${window.SEULE ? carteInstaller() + carteGoogle() : ''}<div class="tuiles vives"
 ${v ? `<a class="b bandeau att" href="#verifier">${ico('eye', 24)}<span class="g"><strong>${v} ${v > 1 ? 'choses' : 'chose'} à vérifier par toi</strong><small>Rien n’avance sans ton accord</small></span>${ico('chevron-right')}</a>` : ''}
 ${pub.length ? `<a class="b bandeau" href="#publications">${icone('vid')}<span class="g"><strong>${pub.length} ${pub.length > 1 ? 'publications' : 'publication'} à faire</strong><small>${h(pub[0].titre)}${pub[0].heure ? ', à ' + h(pub[0].heure) : ''}</small></span>${ico('chevron-right')}</a>` : ''}
 ${red ? `<div class="bandeau">${ico('battery-low', 24)}<span class="g"><strong>Journée réduite</strong><small>${duree(total)} pour ce qui reste</small></span></div>` : ''}
-<h3>Aujourd’hui</h3><div class="jour">${l.map(blocJour).join('')}</div>${plusLigne('nouvelleTache', d, 'Ajouter à aujourd’hui')}
+${partie('Obligatoires', 'Tes objectifs prévus ce jour', oblig, 'Aucun objectif prévu aujourd’hui.')}
+${partie('Ajoutées aujourd’hui', 'Ce que cette journée demande en plus', plus, 'Rien en plus pour l’instant.')}<div class="puces"><button ${act('nouvelleTache', d)}>${ico('plus', 18)}Ajouter à aujourd’hui</button>${sansMicroIci() ? '' : `<button ${act('vocalPlus', 'jour')}>${ico('mic', 18)}Ajouter en parlant</button>`}</div>
 <div class="liste">${ligne({ k: null, nomIcone: 'moon', t: 'Préparer demain', s: '2 minutes, le soir', href: 'demain' })}</div>`;
   },
   reduite() {
@@ -172,6 +173,8 @@ ${ok.length ? `<h3>Déjà publiées</h3><div class="liste">${ok.map(x => ligne({
   },
 };
 
+// La journée en deux parties : ce qui revient par les objectifs, et ce qui s'ajoute ce jour-là.
+const partie = (nom, aide, l, vide) => `<h3 class="deux"><span>${nom}</span>${l.length ? `<small>${l.filter(x => x.fait).length} sur ${l.length}</small>` : ''}</h3><p class="intro" style="margin:-4px 0 8px">${aide}</p><div class="jour">${l.map(blocJour).join('') || `<p class="vide">${vide}</p>`}</div>`;
 const blocJour = x => `<div class="bloc ${x.fait ? 'fait' : ''}" style="${coul(x.k)}"><button class="ruban coche" ${act('cocher', x.id)} aria-pressed="${!!x.fait}" aria-label="${h(x.titre)} : ${x.fait ? 'fait' : 'à faire'}"><i>${ico('check', 15, 3)}</i></button><button class="g" ${act('detail', x.id)}><strong>${h(x.titre)}</strong><small class="${x.retard ? 'alerte' : ''}">${x.heure ? `<time>${x.heure}</time>` : ''}${tag(nomObj(x.k), (OBJECTIFS.find(o => o.k === x.k) || {}).c)}<span>${x.retard ? 'En retard, ' : ''}${duree(x.min)}${x.siPossible ? ', si possible' : ''}</span></small></button></div>`;
 const RESEAUX = { facebook: ['Facebook', '#1558B0'], youtube: ['YouTube', '#B3141C'], tiktok: ['TikTok', '#17202B'] };
 const reseaux = x => `<span class="reseaux">${Object.entries(RESEAUX).filter(([r]) => x[r]).map(([, [n, c]]) => tag(n, c)).join('')}</span>`;

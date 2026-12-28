@@ -5,7 +5,10 @@ const sonsLocaux = new Map(); // id -> { blob, url, etat } tant que le son n'est
 const VOIX = '#BC2553', MAX_VOIX = 3600;
 const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
 const RAISONS = { network: 'La dictée a besoin d’internet.', 'not-allowed': 'Autorise le micro pour ce site.', 'service-not-allowed': 'Ce navigateur bloque la dictée. Essaie dans Chrome.', 'audio-capture': 'Le micro ne répond pas.', 'no-speech': 'Je n’ai entendu aucune parole.', 'language-not-supported': 'La dictée en français manque ici. Essaie dans Chrome.' };
+let ecriture = null; // enregistrement dont l'IA écrit le texte
+const iaVoix = () => !!(window.geminiVoix && geminiVoix());
 const surAndroid = /Android/i.test(navigator.userAgent);
+const titreVocal = t => t.split(/\s+/).slice(0, 6).join(' ').slice(0, 60);
 const minSec = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const dureeVoix = () => enreg ? (Date.now() - enreg.t0) / 1000 : 0;
 const lireMic = async () => { if (autorise) try { micEtat = await autorise.state('microphone'); } catch { micEtat = ''; } };
@@ -38,15 +41,27 @@ async function envoyerSon(id) {
 }
 
 const ActionsVoix = {
+  // Depuis le bouton + : avec le texte, ou le son seul.
+  vocalPlus(quoi) { if (rappelFeuille) rappelFeuille(); return quoi === 'jour' ? (Actions.modeRecit('jour'), Actions.enregistrer('jour')) : Actions.enregistrer(quoi); },
+  async ecrireVoix(id) {
+    if (ecriture) return avis('Un autre texte est en train de s’écrire.'); const v = Stock.E[id], l = sonsLocaux.get(id); if (!v || !iaVoix()) return;
+    ecriture = id; rendre(true); let t = null;
+    try { const b = l ? l.blob : await fetch('/_blob/' + v.son).then(r => { if (!r.ok) throw { code: 'son' }; return r.blob(); }); t = await ecrireSon(b); if (!t) avis('Je n’ai entendu aucune parole.'); }
+    catch (e) { t = null; avis(`${direPanneIA(e)} Le son est gardé.`, () => {}, 'Compris'); }
+    ecriture = null; const x = Stock.E[id];
+    if (x && t) { const avant = x.texte || '', titre = x.titre; Stock.mettre(id, { texte: t, sansTexte: false, ...(x.titreAuto ? { titre: titreVocal(t) } : {}) }); if (avant) avis('Texte écrit par Gemini', () => { Stock.mettre(id, { texte: avant, titre }); rendre(true); }); }
+    rendre(true); return t;
+  },
   async enregistrer(pour) {
     if (enreg) return aller('voix');
     if (autorise && micEtat === 'prompt') { avis('Accepte le micro, puis touche « Enregistrer » encore une fois.'); try { await autorise.request(['microphone']); } catch { /* refus : le texte seul reste possible */ } await lireMic(); return rendre(true); }
     if (dictee && dictee.actif) dictee.d.stop().catch(() => {});
-    const e = enreg = { t0: Date.now(), texte: '', devine: '', ecrit: false, morceaux: [], type: '', pour: ['jour', 'but'].includes(pour) ? pour : '' };
+    const e = enreg = { t0: Date.now(), texte: '', devine: '', ecrit: false, morceaux: [], type: '', pour: ['jour', 'but'].includes(pour) ? pour : '', sansTexte: pour === 'son', ia: pour !== 'son' && iaVoix() && !!window.MediaRecorder };
     // Les deux demandes partent dans le geste de la personne, sans attente avant.
-    const texte = ecouter().catch(x => { if (x && ['not_granted', 'unavailable'].includes(x.code)) dictee = null; return false; });
+    // Gemini écrit à la fin, à partir du son. Sur Android, on lui laisse donc tout le micro.
+    const texte = (e.sansTexte || (e.ia && surAndroid) ? Promise.resolve(false) : ecouter()).catch(x => { if (x && ['not_granted', 'unavailable'].includes(x.code)) dictee = null; return false; });
     // Sur Android, la dictée du navigateur et le son se disputent le micro. Pour créer des tâches, le texte passe avant.
-    const son = (surAndroid && !dictee && Reco && e.pour) || ['denied', 'unavailable'].includes(micEtat) || !window.MediaRecorder || !navigator.mediaDevices ? Promise.resolve(null) : navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    const son = (surAndroid && !dictee && Reco && e.pour && !e.ia) || ['denied', 'unavailable'].includes(micEtat) || !window.MediaRecorder || !navigator.mediaDevices ? Promise.resolve(null) : navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
     aller('voix');
     // Chacun démarre dès qu'il est prêt : un texte lent ne doit pas retarder le son.
     const pret = () => { if (!e.pret) { e.pret = true; e.t0 = Date.now(); } if (enreg === e) rendre(true); };
@@ -73,16 +88,18 @@ const ActionsVoix = {
     else if (dictee && dictee.d.active && dictee.d.active()) await Promise.race([dictee.d.stop().catch(() => {}), new Promise(ok => setTimeout(ok, 5000))]);
     const t = colle(e.texte, e.devine); enreg = null;
     if (!t && !e.morceaux.length) { rendre(true); return avis('Rien n’a été entendu.'); }
-    const d = new Date(), id = Stock.ajouter('vocal', { titre: t ? t.split(/\s+/).slice(0, 6).join(' ').slice(0, 60) : `Enregistrement de ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`, texte: t, duree: s, date: auj() });
+    const d = new Date(), id = Stock.ajouter('vocal', { titreAuto: true, sansTexte: e.sansTexte, titre: t ? titreVocal(t) : `Enregistrement de ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`, texte: t, duree: s, date: auj() });
     if (e.morceaux.length) { const blob = new Blob(e.morceaux, { type: e.type }); sonsLocaux.set(id, { blob, url: URL.createObjectURL(blob), etat: 'local' }); envoyerSon(id); }
-    if (!e.pour) { aller('vocal-' + id); return avis('Enregistré'); }
-    if (!t) { aller('vocal-' + id); return avis(`Je n’ai pas pu écrire ta voix. ${RAISONS[e.raison] || ''} Écris le texte ici, puis touche « Des tâches ».`, () => {}, 'Compris'); }
-    Object.assign(brouillon, { mode: e.pour, recit: colle(brouillon.recit, t) }); if ($('#recit')) $('#recit').value = brouillon.recit;
+    let mots = t;
+    if (e.ia && e.morceaux.length) { aller('vocal-' + id); mots = await ActionsVoix.ecrireVoix(id) || t; if (!e.pour) return; if (route()[0] !== 'vocal') return; }
+    else if (!e.pour) { aller('vocal-' + id); return avis(e.sansTexte ? 'Son gardé, sans texte' : 'Enregistré'); }
+    if (!mots) { aller('vocal-' + id); return avis(`Je n’ai pas pu écrire ta voix. ${RAISONS[e.raison] || ''} Écris le texte ici, puis touche « Des tâches ».`, () => {}, 'Compris'); }
+    Object.assign(brouillon, { mode: e.pour, recit: colle(brouillon.recit, mots) }); if ($('#recit')) $('#recit').value = brouillon.recit;
     aller('raconter'); Actions.ranger(brouillon.recit);
   },
   reprendreTexte() { if (enreg) ecouter().then(etatTexte, () => avis('Le texte n’a pas repris. Le son continue.')); },
   renvoyerSon: id => envoyerSon(id),
-  titreVoix(id) { garderTexte(); ouvrirFeuille({ titre: 'Cet enregistrement', champs: [{ id: 'titre', nom: 'Titre', v: Stock.E[id].titre, requis: true }, { id: 'k', nom: 'Objectif', type: 'choix', choix: choixObj(), v: Stock.E[id].k || '' }], suppr: () => ActionsVoix.oterVoix(id) }, r => { Stock.mettre(id, { titre: r.titre, k: r.k || null }); avis('Enregistré'); }); },
+  titreVoix(id) { garderTexte(); ouvrirFeuille({ titre: 'Cet enregistrement', champs: [{ id: 'titre', nom: 'Titre', v: Stock.E[id].titre, requis: true }, { id: 'k', nom: 'Objectif', type: 'choix', choix: choixObj(), v: Stock.E[id].k || '' }], suppr: () => ActionsVoix.oterVoix(id) }, r => { Stock.mettre(id, { titre: r.titre, titreAuto: false, k: r.k || null }); avis('Enregistré'); }); },
   oterVoix(id) {
     const son = Stock.E[id].son; supprimer(id); aller('voix');
     // Le son part pour de bon seulement si la personne n'a pas touché « Annuler ».
@@ -116,7 +133,7 @@ const ligneVoix = v => ligne({ k: v.k || 'voix', nomIcone: 'mic', t: v.titre, s:
 Object.assign(Ecrans, {
   voix() {
     const l = tri(parType(Stock.E, 'vocal')), sansMicro = sansMicroIci();
-    return `${retour('pages', 'Mon espace')}${enreg ? `<section class="main dire" style="--c:${VOIX}"><div class="eti"><i class="direct"></i>${enreg.fin ? 'Je termine…' : enreg.rec || enreg.ecrit ? 'J’enregistre' : 'J’ouvre le micro…'}</div><div class="chrono" id="vchrono">${minSec(dureeVoix())}</div>${enreg.pour ? `<p>${enreg.pour === 'but' ? 'Dis ton objectif, et la date limite si tu en as une.' : 'Dis tout ce que tu dois faire, avec le jour et l’heure si tu les connais.'}</p>` : ''}<p id="vivant" aria-live="off"></p>${!enreg.fin && enreg.rec && enreg.texteSu && !enreg.ecrit ? `<p>Le son est enregistré, mais le texte ne s’écrit pas. ${h(RAISONS[enreg.raison] || '')}</p>${dictee || Reco ? `<button class="gros" ${act('reprendreTexte')}>Relancer le texte</button>` : ''}` : ''}${!enreg.fin && enreg.ecrit && enreg.sonSu && !enreg.rec && !enreg.pour ? '<p>Le texte s’écrit. Le son ne peut pas être gardé ici.</p>' : ''}<button class="gros" ${act('arreterVoix')} ${enreg.fin ? 'disabled' : ''}>${ico('square')}${enreg.pour ? 'Arrêter et créer les tâches' : 'Arrêter et garder'}</button></section>`
+    return `${retour('pages', 'Mon espace')}${enreg ? `<section class="main dire" style="--c:${VOIX}"><div class="eti"><i class="direct"></i>${enreg.fin ? 'Je termine…' : enreg.rec || enreg.ecrit ? 'J’enregistre' : 'J’ouvre le micro…'}</div><div class="chrono" id="vchrono">${minSec(dureeVoix())}</div>${enreg.pour ? `<p>${enreg.pour === 'but' ? 'Dis ton objectif, et la date limite si tu en as une.' : 'Dis tout ce que tu dois faire, avec le jour et l’heure si tu les connais.'}</p>` : ''}<p id="vivant" aria-live="off"></p>${!enreg.fin && enreg.rec && enreg.sansTexte ? '<p>Je garde seulement le son.</p>' : !enreg.fin && enreg.rec && enreg.ia ? '<p>Gemini écrira ton texte quand tu arrêteras.</p>' : !enreg.fin && enreg.rec && enreg.texteSu && !enreg.ecrit ? `<p>Le son est enregistré, mais le texte ne s’écrit pas. ${h(RAISONS[enreg.raison] || '')}</p>${dictee || Reco ? `<button class="gros" ${act('reprendreTexte')}>Relancer le texte</button>` : ''}` : ''}${!enreg.fin && enreg.ecrit && enreg.sonSu && !enreg.rec && !enreg.pour ? '<p>Le texte s’écrit. Le son ne peut pas être gardé ici.</p>' : ''}<button class="gros" ${act('arreterVoix')} ${enreg.fin ? 'disabled' : ''}>${ico('square')}${enreg.pour ? 'Arrêter et créer les tâches' : 'Arrêter et garder'}</button></section>`
       : `<h1>Ma voix</h1><p class="intro">Parle. L’appli garde le son et écrit ce que tu dis.</p>${sansMicro ? '<p class="intro alerte">Le micro n’est pas disponible ici. Ouvre l’appli dans Chrome, sur ton téléphone ou ton ordinateur.</p>' : `<button class="micro" style="--c:${VOIX}" ${act('enregistrer')}><span>${ico('mic', 44)}</span>Enregistrer</button>`}`}
 <h3>Mes enregistrements</h3><div class="liste">${l.map(ligneVoix).join('') || '<p class="vide">Ton premier enregistrement arrivera ici.</p>'}</div>`;
   },
@@ -126,7 +143,7 @@ Object.assign(Ecrans, {
     return `${retour('voix', 'Ma voix')}${entete({ style: v.k ? coul(v.k) : `--c:${VOIX}`, icone: 'mic', sur: `${majuscule(dateCourte(v.date, auj()))}, ${minSec(v.duree || 0)}`, titre: v.titre, fin: `<button class="rond" ${act('titreVoix', id)} aria-label="Modifier le titre ou supprimer">${ico('pencil')}</button>` })}
 ${src ? `<audio controls preload="metadata" src="${h(src)}"></audio>` : '<p class="intro">Le son n’a pas été gardé pour celui-ci.</p>'}${s && s.etat === 'envoi' ? '<small>Le son part dans ton compte. Laisse l’appli ouverte.</small>' : s && ['erreur', 'local'].includes(s.etat) ? `<p class="alerte">${h(s.erreur || 'Le son est seulement sur cet écran. Il sera perdu si tu fermes l’appli.')}</p>${coffre ? `<button class="lien" ${act('renvoyerSon', id)}>Réessayer</button>` : ''}` : ''}
 <h3>En faire quelque chose</h3><div class="tuiles vives"><button style="${coul('mem')}" ${act('voixVers', id, 'taches')}>${ico('square-check', 24)}Des tâches</button><button style="${coul('biz')}" ${act('voixVers', id, 'but')}>${ico('target', 24)}Un objectif découpé</button><button style="${coul('lec')}" ${act('voixVers', id, 'page')}>${ico('file-text', 24)}Une page</button><button style="${coul('mus')}" ${act('voixVers', id, 'texte')}>${ico('mic-vocal', 24)}Un texte de rap</button><button style="${coul('app')}" ${act('voixVers', id, 'copier')}>${ico('copy', 24)}Copier</button></div>
-<h3>Le texte</h3><textarea class="texte court" id="corps" data-auto="${h(id)}" data-champ="texte" aria-label="Texte de l’enregistrement" placeholder="${v.texte ? '' : 'Rien n’a été écrit. Écoute le son et note l’essentiel ici.'}">${h(v.texte || '')}</textarea>
+<h3>Le texte</h3>${ecriture === id ? '<section class="carte" role="status"><strong>Gemini écrit ton texte…</strong><p>Reste sur cette page quelques secondes.</p></section>' : `${iaVoix() && src ? `<button class="gros${v.texte ? ' clair' : ''}" ${act('ecrireVoix', id)}>${ico('file-text')}${v.texte ? 'Réécrire depuis le son' : 'Écrire le texte'}</button>` : ''}<textarea class="texte court" id="corps" data-auto="${h(id)}" data-champ="texte" aria-label="Texte de l’enregistrement" placeholder="${v.texte ? '' : v.sansTexte ? 'Son gardé sans texte. Tu peux écrire ici.' : 'Rien n’a été écrit. Écoute le son et note l’essentiel ici.'}">${h(v.texte || '')}</textarea>`}
 ${claudeAide ? `<button class="gros" ${act('propreVoix', id)}>${ico('pencil')}Corriger avec ${window.nomIA ? nomIA() : 'Claude'}</button>` : ''}`;
   },
 });
