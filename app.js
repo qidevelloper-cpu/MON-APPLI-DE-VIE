@@ -41,6 +41,7 @@ const FAMILLE = {
   objectifs: 'pages',
   projets: 'pages',
   projet: 'pages',
+  mission: 'pages',
   objectif: 'pages',
   whatsapp: 'pages',
   publications: 'pages',
@@ -52,7 +53,7 @@ const FAMILLE = {
 
 function route() {
   const x = decodeURIComponent(location.hash.slice(1)) || 'aujourdhui';
-  const m = x.match(/^(objectif|projet|texte|page|vocal|programmer|habitude|bilan|recevoir)-(.+)$/);
+  const m = x.match(/^(objectif|projet|mission|texte|page|vocal|programmer|habitude|bilan|recevoir)-(.+)$/);
   return m ? [m[1], m[2]] : [Ecrans[x] ? x : 'aujourdhui', ''];
 }
 const aller = r => {
@@ -230,6 +231,7 @@ function supprimer(id, dit = 'Supprimé') {
   Stock.supprimer(id);
   avis(dit, () => Stock.mettre(id, v));
   if (v.photo) oterPhotoSeule(v.photo);
+  if (v.image) oterPhotoSeule(v.image.id);
 }
 // Fiche simple : crée si l'identifiant est vide, sinon modifie.
 function fiche(type, id, titre, champs, base = {}, apres) {
@@ -241,7 +243,7 @@ function fiche(type, id, titre, champs, base = {}, apres) {
     avis('Enregistré');
   });
 }
-const choixObj = () => [['', 'Sans objectif'], ...objectifs(Stock.E).map(o => [o.k, o.nom])];
+const choixObj = () => [['', 'Sans domaine'], ...objectifs(Stock.E).map(o => [o.k, o.nom])];
 
 // Séance chronométrée. Elle continue même si l'appli se ferme.
 const CLE_S = 'appli-de-vie-seance';
@@ -396,6 +398,9 @@ const Actions = {
   ...ActionsTerminees,
   ...ActionsVocal,
   ...ActionsPhoto,
+  ...ActionsCours,
+  ...ActionsImage,
+  ...ActionsPlan,
   ...ActionsRecevoir,
   ouvrir: v => aller(v),
   cocher(id) {
@@ -770,7 +775,7 @@ const Actions = {
     Stock.mettre('objectif-' + k, { type: 'objectif', arret: !!v });
     if (v) {
       aller('objectifs');
-      avis('Objectif en pause', () => Stock.mettre('objectif-' + k, { arret: false }));
+      avis('Domaine en pause', () => Stock.mettre('objectif-' + k, { arret: false }));
     }
   },
   phrase() {
@@ -997,11 +1002,13 @@ const Actions = {
     fiche(
       'projet',
       id,
-      'Projet',
+      'Objectif',
       [
-        { id: 'nom', nom: 'Nom', requis: true },
+        { id: 'nom', nom: 'Mon objectif', requis: true },
+        { id: 'limite', nom: 'Date limite (facultatif)', type: 'date' },
+        { id: 'k', nom: 'Domaine', type: 'choix', v: '', choix: choixObj() },
+        champCours(Stock.E[id] || {}),
         { id: 'lien', nom: 'Lien (facultatif)', type: 'url', ex: 'https://' },
-        { id: 'k', nom: 'Objectif', type: 'choix', v: 'app', choix: choixObj() },
       ],
       { vu: auj() },
       r => ({ ...r, lien: lienSur(r.lien) }),
@@ -1023,7 +1030,8 @@ const Actions = {
   },
   nouvelleTacheProjet: id => Actions.tacheProjet('', id),
   tacheProjet(id, projet) {
-    const t = Stock.E[id] || {};
+    const t = Stock.E[id] || {},
+      missions = parAge(parType(Stock.E, 'mission').filter(m => m.projet === (projet || t.projet)));
     ouvrirFeuille(
       {
         titre: id ? 'Tâche' : 'Nouvelle tâche',
@@ -1038,6 +1046,12 @@ const Actions = {
             choix: Object.entries(ETATS).map(([a, [b]]) => [a, b]),
           },
           { id: 'detail', nom: 'Détail', type: 'long', v: t.detail },
+          ...(missions.length
+            ? [{ id: 'mission', nom: 'Mission', type: 'choix', v: t.mission || '', choix: choixDe(missions, 'Aucune') }]
+            : []),
+          { id: 'limite', nom: 'Date limite (facultatif)', type: 'date', v: t.limite },
+          { id: 'date', nom: 'Jour où je la fais (facultatif)', type: 'date', v: t.date },
+          champCours(t),
           { id: 'preuve', nom: 'Preuve ou lien', v: t.preuve },
         ],
       },
@@ -1046,7 +1060,7 @@ const Actions = {
         const x = { ...r, fait: f ? t.fait || new Date().toISOString() : null, faitLe: f ? t.faitLe || auj() : null },
           p = projet || t.projet;
         if (id) Stock.mettre(id, x);
-        else Stock.ajouter('tache', { ...x, projet: p, k: (Stock.E[p] || {}).k || 'app', date: '' });
+        else Stock.ajouter('tache', { ...x, projet: p, k: (Stock.E[p] || {}).k || null });
         Stock.mettre(p, { vu: auj() });
         etatVu = r.statut;
         rendre(true);
@@ -1081,7 +1095,7 @@ const Actions = {
         titre: 'Le premier petit geste',
         champs: [
           { id: 'titre', nom: `Pour « ${n.texte} »`, requis: true, ex: 'Une action de 15 minutes' },
-          { id: 'k', nom: 'Objectif', type: 'choix', choix: choixObj(), v: devineObjectif(n.texte) || '' },
+          { id: 'k', nom: 'Domaine', type: 'choix', choix: choixObj(), v: devineObjectif(n.texte) || '' },
           { id: 'date', nom: 'Jour', type: 'date', v: auj(), requis: true },
           { id: 'min', nom: 'Combien de temps ?', type: 'duree', v: 15 },
         ],
@@ -1193,7 +1207,8 @@ const Actions = {
               ...r,
               teinte: m,
               parent,
-              blocs: MODELES[modele][1].map(([t, x, y]) => ({ t, x, ...(y ? { y, o: true } : {}) })),
+              modele,
+              blocs: blocsDe(modele),
             }),
         );
       },

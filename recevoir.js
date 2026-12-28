@@ -50,10 +50,10 @@ Ecrans.recevoir = function (code) {
     .map(t => `<div class="li">${icone(t.k)}<span class="g"><strong>${h(t.titre)}</strong><small>${h(quandRecue(t))}</small></span></div>`)
     .join('');
   return `${retour('aujourdhui', 'Aujourd’hui')}<h1>${h(r.nom)}</h1>
-<p class="intro">${deja ? 'Ce projet est déjà dans ton appli.' : `Un projet et ${n}, préparés dans ta conversation avec Claude.`}</p>
+<p class="intro">${deja ? 'Cet objectif est déjà dans ton appli.' : `Un objectif et ${n}, préparés dans ta conversation avec Claude.`}</p>
 <div class="liste">${liste}</div>
 <button class="gros" ${act('recevoir', code)}>${ico('check')}${deja ? 'Mettre les dates à jour' : 'Tout ajouter'}</button>
-${deja ? `<a class="b gros second" href="#projet-${r.id}">Ouvrir le projet</a>` : '<p class="intro">Tu pourras tout changer après.</p>'}`;
+${deja ? `<a class="b gros second" href="#projet-${r.id}">Ouvrir l’objectif</a>` : '<p class="intro">Tu pourras tout changer après.</p>'}`;
 };
 
 const champsRecus = (t, projet, cree) => ({

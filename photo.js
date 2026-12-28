@@ -41,7 +41,7 @@ const PLACES = [
   ['expedier', 'Matrice : Expédier'],
   ['laisser', 'Matrice : Laisser'],
 ];
-const placesPhoto = () => [...PLACES, ...parType(Stock.E, 'projet').map(p => ['projet:' + p.id, 'Projet : ' + p.nom])];
+const placesPhoto = () => [...PLACES, ...parType(Stock.E, 'projet').map(p => ['projet:' + p.id, 'Objectif : ' + p.nom])];
 // Ce que la place choisie change dans la tâche.
 function placer(r) {
   if (r.ou.startsWith('projet:')) return { projet: r.ou.slice(7), date: '' };
@@ -92,6 +92,7 @@ function oterPhotoSeule(id) {
   setTimeout(() => {
     const p = Stock.E[id];
     if (!p || parType(Stock.E, 'tache').some(t => t.photo === id)) return;
+    if (Object.values(Stock.E).some(x => x.image && x.image.id === id)) return;
     Stock.supprimer(id);
     const l = sonsLocaux.get(id);
     if (l) URL.revokeObjectURL(l.url);

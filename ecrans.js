@@ -8,7 +8,7 @@ const maintenant = () => {
 const icone = (k, nom) => `<span class="ic">${ico(nom || (OBJECTIFS.find(o => o.k === k) || { icone: 'inbox' }).icone, 22)}</span>`;
 const nomObj = k => {
   const g = k && objectif(Stock.E, k);
-  return g ? g.nom : 'Sans objectif';
+  return g ? g.nom : 'Sans domaine';
 };
 const act = (a, v = '', w = '') => `data-a="${a}" data-v="${h(v)}"${w !== '' ? ` data-w="${h(w)}"` : ''}`;
 const retour = (vers, nom) => `<a class="b retour" href="#${vers}">${ico('arrow-left', 22)}${h(nom)}</a>`;
@@ -65,7 +65,7 @@ const Ecrans = {
       vid: () => `<a class="b gros" href="#objectif-vid">Voir mes vidéos</a>`,
       lec: () => `<a class="b gros" href="#objectif-lec">Noter ma page</a>`,
       soin: () => `<a class="b gros" href="#objectif-soin">Ouvrir mon carnet</a>`,
-      app: () => `<a class="b gros" href="#projets">Ouvrir mes projets</a>`,
+      app: () => `<a class="b gros" href="#projets">Ouvrir mes objectifs</a>`,
     };
     const lien = lienSur((objectif(E, seance.k) || {}).lien);
     return `${retour(
@@ -102,7 +102,7 @@ ${
   n
     ? `${
         b
-          ? `<div class="liste">${ligne({ k: b.k, nomIcone: 'target', t: b.nom, s: 'Mon objectif, il devient un projet', a: 'modifierBut', fin: ico('pencil') })}</div>`
+          ? `<div class="liste">${ligne({ k: b.k, nomIcone: 'target', t: b.nom, s: 'Mon objectif', a: 'modifierBut', fin: ico('pencil') })}</div>`
           : ''
       }<div class="liste">${l.map((t, i) => ligne({ k: t.k, t: t.titre, s: quand(t), a: 'modifierBrouillon', v: i, fin: ico('pencil') })).join('')}</div><button class="gros" ${act('toutAjouter')}>${ico('check')}Tout ajouter</button>${
         brouillon.sansClaude
@@ -215,7 +215,7 @@ ${
   bas
     ? `<div class="carte"><strong style="font-size:calc(18px*var(--tz))">${h(bas.g.nom)} : ${bas.cases.filter(c => c === 'M').length} manqué${
         bas.cases.filter(c => c === 'M').length > 1 ? 's' : ''
-      }</strong><small>Change l’heure ou les jours pour que ce soit tenable.</small><a class="b lien" href="#objectif-${bas.g.k}">Ajuster cet objectif${ico('chevron-right')}</a></div>`
+      }</strong><small>Change l’heure ou les jours pour que ce soit tenable.</small><a class="b lien" href="#objectif-${bas.g.k}">Ajuster ce domaine${ico('chevron-right')}</a></div>`
     : ''
 }
 <div class="liste">${ligne({ k: null, nomIcone: 'moon', t: 'Préparer demain', s: 'Vérifier que tout tient', href: 'demain' })}</div>`;
@@ -248,7 +248,7 @@ ${
           parType(E, 'tache').filter(t => t.projet),
           'faitLe',
         ),
-        'tâche de projet finie|tâches de projet finies',
+        'tâche d’objectif finie|tâches d’objectif finies',
       ],
       [
         'mus',
@@ -288,7 +288,7 @@ ${
   objectifs() {
     const E = Stock.E,
       S = semaine(E, lundiDe(auj()), auj());
-    return `${segPages('objectifs')}<h1>Mes ${S.lignes.length} objectifs</h1><div class="liste">${S.lignes
+    return `${segPages('objectifs')}<h1>Mes ${S.lignes.length} domaines</h1><div class="liste">${S.lignes
       .map(
         ({ g, faits, total }) =>
           `<a class="b li" href="#objectif-${g.k}">${icone(g.k)}<span class="g"><small class="nomc">${h(g.nom)}</small><strong>${h(g.but)}</strong><span class="jauge"><i style="width:${
@@ -327,59 +327,32 @@ ${
       ],
     )}<button class="lien" ${act('rythme', k)}>${ico('pencil', 18)}Changer</button></div>
 ${sousPages(k)}
-<button class="gros clair" ${act('arret', k, '1')}>${ico('pause')}Mettre en pause cet objectif</button>`;
+<button class="gros clair" ${act('arret', k, '1')}>${ico('pause')}Mettre en pause ce domaine</button>`;
   },
   projets() {
     const E = Stock.E,
-      T = tri(parType(E, 'tache')),
-      l = parType(E, 'projet').sort((a, b) => (b.vu || '').localeCompare(a.vu || ''));
-    return `${segPages('projets')}<h1>Où j’en suis</h1><div class="leg">${Object.values(ETATS)
-      .map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`)
-      .join('')}</div>
-<div class="liste">${
-      l
-        .map(p => {
-          const t = T.filter(x => x.projet === p.id),
-            n = e => t.filter(x => x.statut === e).length,
-            s = t.find(x => x.statut === 'encours') || t.find(x => x.statut === 'averifier') || t.find(x => x.statut === 'afaire'),
-            j = p.vu ? Math.round((versDate(auj()) - versDate(p.vu)) / 864e5) : null;
-          return `<a class="b li" href="#projet-${p.id}"><span class="g"><span class="deux"><strong style="font-size:calc(18px*var(--tz))">${h(p.nom)}</strong><small>${t.length ? `${n('fait')} sur ${t.length}` : ''}</small></span>${
-            t.length
-              ? `<span class="etats">${Object.entries(ETATS)
-                  .map(([e, [, c]]) => (n(e) ? `<i style="flex:${n(e)};background:${c}"></i>` : ''))
-                  .join('')}</span>`
-              : ''
-          }<strong style="font-size:calc(15px*var(--tz))">${s ? 'Ensuite : ' + h(s.titre) : 'Ajoute la prochaine tâche'}</strong>${
-            j !== null
-              ? `<small class="${j > 9 ? 'alerte' : ''}">Ouvert ${j === 0 ? 'aujourd’hui' : j === 1 ? 'hier' : `il y a ${j} jours`}</small>`
-              : ''
-          }</span>${ico('chevron-right')}</a>`;
-        })
-        .join('') || '<p class="vide">Ajoute ton premier projet.</p>'
-    }</div><button class="gros" data-ton="v" ${act('modeRecit', 'but')}>${ico('mic')}Dire un objectif à découper</button>${plusLigne('nouveauProjet', '', 'Nouveau projet')}`;
+      l = parType(E, 'projet').sort((a, b) => !!a.fini - !!b.fini || (b.vu || '').localeCompare(a.vu || ''));
+    return `${segPages('projets')}<h1>Mes objectifs</h1>${
+      l.map(p => carteObjectif(p, tachesDuPlan(p.id))).join('') ||
+      '<p class="vide">Que veux-tu atteindre ? Ajoute ton premier objectif.</p>'
+    }<button class="gros" ${act('nouveauProjet')}>${ico('plus')}Nouvel objectif</button><button class="gros second" ${act('modeRecit', 'but')}>${ico('mic')}Dire un objectif à découper</button>`;
   },
   projet(id) {
     const E = Stock.E,
-      p = E[id];
-    if (!p) return this.projets();
-    const t = tri(parType(E, 'tache').filter(x => x.projet === id)),
+      p = { ...E[id], id };
+    if (p.type !== 'projet') return this.projets();
+    const t = tachesDuPlan(id),
       e = etatVu,
       l = t.filter(x => x.statut === e),
       s = t.find(x => x.statut === 'encours'),
       lien = lienSur(p.lien);
-    return `${retour('projets', 'Projets')}${entete({ icone: 'wrench', titre: p.nom, fin: `<button class="rond" ${act('modifierProjet', id)} aria-label="Modifier le projet">${ico('pencil')}</button>` })}${props(
-      [
-        ['target', 'Objectif', tag(nomObj(p.k))],
-        ['clock', 'Ouvert', p.vu ? dateCourte(p.vu, auj()) : ''],
-        ['check', 'Avancement', t.length ? `${t.filter(x => x.statut === 'fait').length} sur ${t.length}` : ''],
-      ],
-    )}
+    return `${teteObjectifPlan(p, t)}${lePlan(id, t)}<button class="gros" ${act('ajouterAuPlan', id)}>${ico('plus')}Ajouter</button>
 <section class="main"><div class="eti">${ico('bookmark', 18)}${p.arret ? 'Tu t’es arrêté·e ici' : 'Point d’arrêt'}</div><h2>${h(p.arret || (s ? s.titre : 'Rien de noté'))}</h2>${
       lien
         ? `<a class="b gros" target="_blank" rel="noopener" ${act('vuProjet', id)} href="${h(lien)}">${ico('external-link')}Reprendre</a>`
         : ''
     }<button class="gros" ${act('pointArret', id)}>${ico('bookmark')}Noter où je m’arrête</button></section>
-<h3>Tâches</h3>${vues('taches', {
+<h3>Toutes les tâches</h3>${vues('taches', {
       items: t,
       titre: 'titre',
       nom: 'Tâche',
@@ -412,11 +385,11 @@ ${sousPages(k)}
           )
           .join('') || '<p class="vide">Rien ici.</p>'
       }</div>`,
-    })}${plusLigne('nouvelleTacheProjet', id, 'Ajouter une tâche')}`;
+    })}${plusLigne('nouvelleTacheProjet', id, 'Ajouter une tâche')}${boutonFini(p, 'Objectif atteint', 'Reprendre cet objectif')}`;
   },
   verifier() {
     const l = aVerifier();
-    return `${retour('aujourdhui', 'Aujourd’hui')}<h1>${l.length ? `${l.length} ${l.length > 1 ? 'choses' : 'chose'} à vérifier` : 'Rien à vérifier'}</h1><p class="intro">${l.length ? 'Approuve, ou dis quoi changer.' : 'Quand une tâche de projet passe « À vérifier », elle arrive ici.'}</p>${l
+    return `${retour('aujourdhui', 'Aujourd’hui')}<h1>${l.length ? `${l.length} ${l.length > 1 ? 'choses' : 'chose'} à vérifier` : 'Rien à vérifier'}</h1><p class="intro">${l.length ? 'Approuve, ou dis quoi changer.' : 'Quand une tâche d’un objectif passe « À vérifier », elle arrive ici.'}</p>${l
       .map(
         t =>
           `<div class="carte"><small>${h(
@@ -856,6 +829,6 @@ ${
     }`;
   },
   app(E) {
-    return `<div class="liste">${ligne({ k: 'app', t: 'Mes projets', s: `${parType(E, 'projet').length || 'Aucun'} projet${parType(E, 'projet').length > 1 ? 's' : ''}`, href: 'projets' })}</div>`;
+    return `<div class="liste">${ligne({ k: 'app', t: 'Mes objectifs', s: `${parType(E, 'projet').length || 'Aucun'} objectif${parType(E, 'projet').length > 1 ? 's' : ''}`, href: 'projets' })}</div>`;
   },
 };

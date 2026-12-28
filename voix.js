@@ -425,7 +425,7 @@ const ActionsVoix = {
         titre: 'Cet enregistrement',
         champs: [
           { id: 'titre', nom: 'Titre', v: Stock.E[id].titre, requis: true },
-          { id: 'k', nom: 'Objectif', type: 'choix', choix: choixObj(), v: Stock.E[id].k || '' },
+          { id: 'k', nom: 'Domaine', type: 'choix', choix: choixObj(), v: Stock.E[id].k || '' },
         ],
         extra: tachesDuVocal(id).length
           ? '<p class="intro">Une tâche utilise ce vocal. Si tu le supprimes, la tâche reste, sans le son.</p>'

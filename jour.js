@@ -64,9 +64,9 @@ function evenement(x) {
     Math.max(58, 44 + x.min * 0.5),
   )}px">${ico(iconeDe(x.k), 24)}</span><button class="tx" ${act('detail', x.id)}><small>${
     x.heure ? `${h(x.heure)} à ${enHeure(d + x.min)} (${duree(x.min)})` : duree(x.min)
-  }</small><strong>${h(x.titre)}</strong><em>${h(nomObj(x.k))}${
+  }</small><strong>${h(x.titre)}</strong><em>${ouEnEst(x)}${
     x.retard ? ', en retard' : x.siPossible ? ', si possible' : ''
-  }${x.limite && !x.fait ? `, limite ${dansJours(x.limite)}` : ''}</em>${noteTache(x)}</button>${boutonCoche(x)}${boutonPhoto(x)}${boutonVocal(x)}</div>`;
+  }${x.limite && !x.fait ? `, limite ${dansJours(x.limite)}` : ''}</em>${noteTache(x)}</button>${boutonCoche(x)}${boutonPhoto(x)}${boutonVocal(x)}${boutonCours(x, 'Ouvrir le cours', 'puce-l cours-l vcours')}</div>`;
 }
 // Entre deux choses : ce que l'autre liste contient, et le temps vraiment libre.
 function ligneDuTemps(l, autres, d) {
@@ -232,7 +232,7 @@ ${ici && pub.length ? `<a class="b mot" href="#publications">${ico('video', 22)}
 ${red ? `<div class="mot">${ico('battery-low', 22)}<span class="g"><b>Journée réduite</b><br>${duree(l.filter(x => !x.fait).reduce((s, x) => s + x.min, 0))} pour ce qui reste</span></div>` : ''}
 ${v === 'matrice' ? laMatrice() : `<div class="jour ${v}">${L.length ? (v === 'simple' ? L.map(simple1).join('') : ligneDuTemps(L, listeJour === 'occ' ? plus : occ, d)) : `<p class="vide">${vide}</p>`}</div>`}
 ${v === 'matrice' || listeJour === 'plus' ? `<div class="dbl"><button ${act('nouvelleTache')}>${ico('plus', 19)}Ajouter</button><button ${act('modeRecit', 'jour')}>${ico('mic', 19)}Dire mes tâches</button>${boutonTacheVocale()}${choisirPhoto('Tâche en photo', '', 'b')}</div>` : ''}
-${lienTerminees()}${
+${ici ? echeances() : ''}${lienTerminees()}${
     ici
       ? `${
           window.SEULE ? carteInstaller() + carteGoogle() : ''
@@ -272,11 +272,12 @@ const champsTache = t => [
   },
   { id: 'limite', nom: 'Date limite (facultatif)', type: 'date', v: t.limite },
   { id: 'avant', nom: 'Elle devient urgente', type: 'choix', v: String(t.avant || 2), choix: AVANT },
-  { id: 'k', nom: 'Objectif', type: 'choix', choix: choixObj(), v: t.k || '' },
+  { id: 'k', nom: 'Domaine', type: 'choix', choix: choixObj(), v: t.k || '' },
   { id: 'date', nom: 'Jour où je la fais', type: 'date', v: t.date },
   { id: 'heure', nom: 'À quelle heure ? (facultatif)', type: 'time', v: t.heure },
   { id: 'min', nom: 'Combien de temps ?', type: 'duree', v: t.min || 30 },
   { id: 'siPossible', nom: 'Seulement si possible', type: 'oui', v: t.siPossible },
+  champCours(t),
   ...champVocal(t),
 ];
 function suivreCase(F, r) {
@@ -306,6 +307,7 @@ const creerTache = (t, plus = {}) =>
     ...(t.vocal ? { vocal: t.vocal } : {}),
     ...(t.photo ? { photo: t.photo } : {}),
     ...(t.detail ? { detail: t.detail } : {}),
+    ...(t.cours ? { cours: t.cours } : {}),
     statut: 'afaire',
     ...champsCase(t),
     ...plus,
@@ -661,7 +663,7 @@ function tuilesEspace() {
     (s, d) => s + elements(E, d, a).filter(x => x.fait).length,
     0,
   );
-  return `<div class="tete mil"><a class="b lien" href="#objectifs">${ico('target', 18)}Mes ${O.length} objectifs</a><button class="rond" ${act('chercher')} aria-label="Chercher" aria-expanded="${
+  return `<div class="tete mil"><a class="b lien" href="#objectifs">${ico('target', 18)}Mes ${O.length} domaines</a><button class="rond" ${act('chercher')} aria-label="Chercher" aria-expanded="${
     chercheOuverte || !!cherche
   }">${ico('search', 23)}</button></div><h1 class="an">Mon espace</h1><p class="intro">Touche une tuile pour l’ouvrir</p>
 ${
@@ -677,7 +679,7 @@ ${
   }</small><i></i></button><a class="b nombre" href="#analyse"><strong class="an">${faits}</strong><small>${faits > 1 ? 'choses faites' : 'chose faite'} cette semaine</small></a><a class="b moyen" href="#voix">${ico('mic', 26)}<strong>Ma voix</strong></a>${r
     .slice(4)
     .map(g => T(g, 'moyen'))
-    .join('')}<a class="b moyen" href="#projets">${ico('square-check', 26)}<strong>Projets</strong></a></div>`;
+    .join('')}<a class="b moyen" href="#projets">${ico('square-check', 26)}<strong>Mes objectifs</strong></a></div>`;
 }
 function teteObjectif(E, g) {
   const a = auj(),
@@ -695,7 +697,7 @@ function teteObjectif(E, g) {
     lec: () => [nb('retenu'), 'idées retenues', 'retenu', 'Idée'],
     soin: () => [nb('stage'), 'stages', 'stage', 'Stage'],
     mus: () => [nb('texte'), 'textes', 'nouveauTexte', 'Texte'],
-    app: () => [nb('projet'), 'projets', 'nouveauProjet', 'Projet'],
+    app: () => [nb('projet'), 'objectifs', 'nouveauProjet', 'Objectif'],
   }[k]?.() || [Object.values(et).filter(x => x === 'ok').length, 'fois'];
   let x = null,
     d = a;
@@ -703,7 +705,7 @@ function teteObjectif(E, g) {
     d = plusJours(a, i);
     x = elements(E, d, a).find(y => y.sorte === 'occ' && y.k === k && !y.fait) || null;
   }
-  return `${retour('pages', 'Mon espace')}<div class="tete"><h1 class="an">${h(g.nom)}</h1><button class="rond" ${act('rythme', k)} aria-label="Changer cet objectif">${ico('pencil', 21)}</button></div><p class="intro">${h(g.but)}</p>
+  return `${retour('pages', 'Mon espace')}<div class="tete"><h1 class="an">${h(g.nom)}</h1><button class="rond" ${act('rythme', k)} aria-label="Changer ce domaine">${ico('pencil', 21)}</button></div><p class="intro">${h(g.but)}</p>
 <a class="b infos" href="#habitude-${k}">${ico('flame', 17)}${pluriel(s, 'jour', 'jours')} de suite<span>Voir mon suivi</span>${ico('chevron-right', 18)}</a>
 <div class="tuilage obj"><div class="action">${
     x

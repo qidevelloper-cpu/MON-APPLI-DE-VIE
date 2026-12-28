@@ -13,6 +13,7 @@ const TEINTES = {
   studio: 'v',
   fini: 'l',
 };
+const blocsDe = modele => MODELES[modele][1].map(([t, x, y]) => ({ t, x, ...(y ? { y, o: true } : {}) }));
 const tag = (t, c) => (t ? `<span class="tag ${c || ''}">${h(t)}</span>` : '');
 const props = l =>
   `<dl class="props">${l
@@ -187,16 +188,16 @@ const ouverts = new Set();
 let cherche = '';
 const enfants = k => {
   const E = Stock.E,
-    l = (type, r, c) => parType(E, type).map(x => ({ t: x[c], href: `${r}-${x.id}`, i: type === 'projet' ? 'wrench' : 'mic-vocal' }));
+    l = (type, r, c, i) => parType(E, type).map(x => ({ t: x[c], href: `${r}-${x.id}`, i, k: x.k })),
+    buts = l('projet', 'projet', 'nom', 'target').filter(x => (x.k || 'app') === k);
   const fixes =
     {
       soin: (E.reglages || {}).sansSoutenance ? [] : [{ t: 'Ma soutenance', href: 'soutenance', i: 'timer' }],
       msg: [{ t: 'Lire WhatsApp', href: 'whatsapp', i: 'message-circle' }],
       vid: [{ t: 'Mes publications', href: 'publications', i: 'calendar-days' }],
-      app: l('projet', 'projet', 'nom'),
-      mus: l('texte', 'texte', 'titre'),
+      mus: l('texte', 'texte', 'titre', 'mic-vocal'),
     }[k] || [];
-  return [...fixes, ...pagesDe(k).map(p => ({ t: p.titre, href: 'page-' + p.id, i: iconePage(p), id: p.id, k: p.teinte }))];
+  return [...buts, ...fixes, ...pagesDe(k).map(p => ({ t: p.titre, href: 'page-' + p.id, i: iconePage(p), id: p.id, k: p.teinte }))];
 };
 const branche = (n, prof) => {
   const e = n.id ? enfants(n.id) : [],
@@ -209,7 +210,9 @@ const branche = (n, prof) => {
 };
 const TROUVE = {
   page: ['Page', 'titre', 'page-'],
-  projet: ['Projet', 'nom', 'projet-'],
+  projet: ['Objectif', 'nom', 'projet-'],
+  mission: ['Mission', 'titre', 'mission-'],
+  sous: ['Sous-tâche', 'titre', ''],
   texte: ['Texte', 'titre', 'texte-'],
   contact: ['Client', 'nom'],
   reponse: ['À répondre', 'qui'],
@@ -259,10 +262,10 @@ function resultats() {
             ? { href: r }
             : r
               ? { href: r + id }
-              : x.type === 'tache'
-                ? x.projet
-                  ? { href: 'projet-' + x.projet }
-                  : { a: 'tacheLibre', v: id }
+              : x.type === 'tache' || x.type === 'sous'
+                ? adresseDe(id)
+                  ? { href: adresseDe(id) }
+                  : { a: 'tacheLibre', v: x.tache || id }
                 : { a: x.type, v: id }),
         });
       })
@@ -272,8 +275,8 @@ function resultats() {
 const segPages = x =>
   `<div class="seg">${[
     ['pages', 'Pages'],
-    ['objectifs', 'Objectifs'],
-    ['projets', 'Projets'],
+    ['projets', 'Objectifs'],
+    ['objectifs', 'Domaines'],
   ]
     .map(([r, n]) => `<a class="${r === x ? 'on' : ''}" href="#${r}">${n}</a>`)
     .join('')}</div>`;
@@ -295,17 +298,19 @@ Object.assign(Ecrans, {
     if (!p || p.type !== 'page') return this.pages();
     const o = OBJECTIFS.find(x => x.k === p.parent),
       m = Stock.E[p.parent];
-    return `${o ? retour('objectif-' + o.k, o.nom) : m ? retour('page-' + p.parent, m.titre) : retour('pages', 'Mon espace')}${entete({
-      couv: p.couv === 'paysage' ? paysage() : scene(p.couv),
-      icone: iconePage(p),
-      titre: p.titre,
-      fin: `<button class="rond" ${act('modifierPage', id)} aria-label="Modifier le titre, l’icône et la couverture">${ico('pencil')}</button>`,
-    })}
+    return `${o ? retour('objectif-' + o.k, o.nom) : m ? retour('page-' + p.parent, m.titre) : retour('pages', 'Mon espace')}${fondImage(p)}${entete(
+      {
+        couv: couvImage(p) || (enFond(p) ? '' : p.couv === 'paysage' ? paysage() : scene(p.couv)),
+        icone: iconePage(p),
+        titre: p.titre,
+        fin: `<span class="actes">${boutonImage(id)}<button class="rond" ${act('modifierPage', id)} aria-label="Modifier le titre, l’icône et la couverture">${ico('pencil')}</button></span>`,
+      },
+    )}
 <div id="blocs" data-page="${h(id)}">${(p.blocs && p.blocs.length ? p.blocs : [{ t: 'texte', x: '' }]).map(bloc).join('')}<div class="outils" role="group" aria-label="Ajouter un bloc">${Object.entries(
       SORTES,
     )
       .map(([s, [n, i]]) => `<button ${act('ajouterBloc', s)}>${ico(i, 18)}${n}</button>`)
-      .join('')}</div></div>${sousPages(id)}`;
+      .join('')}</div></div>${sousPages(id)}${relieAuCours(id)}`;
   },
 });
 

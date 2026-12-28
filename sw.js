@@ -1,7 +1,7 @@
 // Ouvre l'appli sans internet, et relit les sons gardés sur l'appareil.
-const VERSION = 'a98230ad8c1c',
+const VERSION = 'fc5ee96e341e',
   CACHE = 'appli-de-vie-' + VERSION,
-  FICHIERS = ["./", "ajouter.js", "app.js", "decor.js", "duree.js", "ecrans.js", "grand.woff2", "icones.js", "jour.js", "logique.js", "pages.js", "photo.js", "recevoir.js", "stockage.js", "style.css", "terminees.js", "texte.woff2", "titre.woff2", "vocal-tache.js", "voix.js", "installe.js", "ia.js", "ia-claude.js", "manifest.webmanifest", "icone-192.png", "google.js", "config-google.js"];
+  FICHIERS = ["./", "ajouter.js", "app.js", "cours.js", "decor.js", "duree.js", "ecrans.js", "grand.woff2", "icones.js", "image.js", "jour.js", "logique.js", "pages.js", "photo.js", "plan.js", "recevoir.js", "stockage.js", "style.css", "terminees.js", "texte.woff2", "titre.woff2", "vocal-tache.js", "voix.js", "installe.js", "ia.js", "ia-claude.js", "manifest.webmanifest", "icone-192.png", "google.js", "config-google.js"];
 self.addEventListener('install', e =>
   e.waitUntil(
     caches
