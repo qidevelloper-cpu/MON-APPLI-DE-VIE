@@ -4,6 +4,7 @@ let enreg = null, coffre = null, autorise = null, micEtat = '', ecouteur = null;
 const sonsLocaux = new Map(); // id -> { blob, url, etat } tant que le son n'est pas dans le compte
 const VOIX = '#BC2553', MAX_VOIX = 3600;
 const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+const RAISONS = { network: 'La dictée a besoin d’internet.', 'not-allowed': 'Autorise le micro pour ce site.', 'service-not-allowed': 'Ce navigateur bloque la dictée. Essaie dans Chrome.', 'audio-capture': 'Le micro ne répond pas.', 'no-speech': 'Je n’ai entendu aucune parole.', 'language-not-supported': 'La dictée en français manque ici. Essaie dans Chrome.' };
 const surAndroid = /Android/i.test(navigator.userAgent);
 const minSec = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const dureeVoix = () => enreg ? (Date.now() - enreg.t0) / 1000 : 0;
@@ -18,8 +19,8 @@ function ecouter() {
     const r = new Reco(); r.lang = 'fr-FR'; r.continuous = !surAndroid; r.interimResults = true; let refuse = false; ecouteur = r;
     r.onstart = () => { ok(true); etatTexte(true); };
     r.onresult = e => { let p = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) motsVoix(x[0].transcript); else p += x[0].transcript; } devinerVoix(p); };
-    r.onerror = e => { if (e.error !== 'no-speech') refuse = true; };
-    r.onend = () => { ok(false); if (enreg && ecouteur === r && !refuse && !enreg.fin) try { r.start(); return; } catch { /* arrêté */ } etatTexte(false); };
+    r.onerror = e => { if (enreg && e.error !== 'aborted') enreg.raison = e.error; if (e.error !== 'no-speech') refuse = true; };
+    r.onend = () => { ok(false); if (enreg && enreg.devine) motsVoix(enreg.devine); if (enreg && ecouteur === r && !refuse && !enreg.fin) try { r.start(); return; } catch { /* arrêté */ } etatTexte(false); };
     setTimeout(() => ok(false), 5000); try { r.start(); } catch { ok(false); }
   });
 }
@@ -75,7 +76,7 @@ const ActionsVoix = {
     const d = new Date(), id = Stock.ajouter('vocal', { titre: t ? t.split(/\s+/).slice(0, 6).join(' ').slice(0, 60) : `Enregistrement de ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`, texte: t, duree: s, date: auj() });
     if (e.morceaux.length) { const blob = new Blob(e.morceaux, { type: e.type }); sonsLocaux.set(id, { blob, url: URL.createObjectURL(blob), etat: 'local' }); envoyerSon(id); }
     if (!e.pour) { aller('vocal-' + id); return avis('Enregistré'); }
-    if (!t) { aller('vocal-' + id); return avis('Le son est gardé, mais rien n’est écrit. Écris le texte ici, puis touche « Des tâches ».'); }
+    if (!t) { aller('vocal-' + id); return avis(`Je n’ai pas pu écrire ta voix. ${RAISONS[e.raison] || ''} Écris le texte ici, puis touche « Des tâches ».`, () => {}, 'Compris'); }
     Object.assign(brouillon, { mode: e.pour, recit: colle(brouillon.recit, t) }); if ($('#recit')) $('#recit').value = brouillon.recit;
     aller('raconter'); Actions.ranger(brouillon.recit);
   },
@@ -98,7 +99,11 @@ const ActionsVoix = {
     } catch (e) { avis(e && e.code === 'rate_limited' ? 'Trop de demandes. Réessaie plus tard.' : 'La correction n’a pas marché. Ton texte n’a pas changé.'); }
   },
   voixVers(id, ou) {
-    garderTexte(); const v = Stock.E[id], t = v.texte || ''; if (!t.trim()) return avis('Il n’y a pas encore de texte.');
+    garderTexte(); const v = Stock.E[id], t = v.texte || ''; if (!t.trim()) {
+      // Sur certains téléphones, le micro ne peut pas garder le son et écrire en même temps : on redit la phrase, texte seul.
+      if (ou === 'taches' || ou === 'but') { Actions.modeRecit(ou === 'but' ? 'but' : 'jour'); return avis('Cet enregistrement n’a pas de texte. Touche le micro et redis-le ici.', () => {}, 'Compris'); }
+      return avis('Il n’y a pas encore de texte. Écris-le sous « Le texte ».');
+    }
     if (ou === 'taches' || ou === 'but') { brouillon.recit = t; brouillon.mode = ou === 'but' ? 'but' : 'jour'; aller('raconter'); return Actions.ranger(t); }
     if (ou === 'page') return aller('page-' + Stock.ajouter('page', { titre: v.titre, parent: v.k || '', icone: 'file-text', teinte: v.k || '', couv: v.k || '', blocs: t.split(/\n+/).filter(Boolean).map(x => ({ t: 'texte', x })) }));
     if (ou === 'texte') return aller('texte-' + Stock.ajouter('texte', { titre: v.titre, corps: t, genre: 'rap', etat: 'ecriture', bpm: 90, modif: new Date().toISOString() }));
@@ -111,7 +116,7 @@ const ligneVoix = v => ligne({ k: v.k || 'voix', nomIcone: 'mic', t: v.titre, s:
 Object.assign(Ecrans, {
   voix() {
     const l = tri(parType(Stock.E, 'vocal')), sansMicro = sansMicroIci();
-    return `${retour('pages', 'Mon espace')}${enreg ? `<section class="main dire" style="--c:${VOIX}"><div class="eti"><i class="direct"></i>${enreg.fin ? 'Je termine…' : enreg.rec || enreg.ecrit ? 'J’enregistre' : 'J’ouvre le micro…'}</div><div class="chrono" id="vchrono">${minSec(dureeVoix())}</div>${enreg.pour ? `<p>${enreg.pour === 'but' ? 'Dis ton objectif, et la date limite si tu en as une.' : 'Dis tout ce que tu dois faire, avec le jour et l’heure si tu les connais.'}</p>` : ''}<p id="vivant" aria-live="off"></p>${!enreg.fin && enreg.rec && enreg.texteSu && !enreg.ecrit ? `<p>Le son est enregistré, mais le texte ne s’écrit pas.</p>${dictee || Reco ? `<button class="gros" ${act('reprendreTexte')}>Relancer le texte</button>` : ''}` : ''}${!enreg.fin && enreg.ecrit && enreg.sonSu && !enreg.rec && !enreg.pour ? '<p>Le texte s’écrit. Le son ne peut pas être gardé ici.</p>' : ''}<button class="gros" ${act('arreterVoix')} ${enreg.fin ? 'disabled' : ''}>${ico('square')}${enreg.pour ? 'Arrêter et créer les tâches' : 'Arrêter et garder'}</button></section>`
+    return `${retour('pages', 'Mon espace')}${enreg ? `<section class="main dire" style="--c:${VOIX}"><div class="eti"><i class="direct"></i>${enreg.fin ? 'Je termine…' : enreg.rec || enreg.ecrit ? 'J’enregistre' : 'J’ouvre le micro…'}</div><div class="chrono" id="vchrono">${minSec(dureeVoix())}</div>${enreg.pour ? `<p>${enreg.pour === 'but' ? 'Dis ton objectif, et la date limite si tu en as une.' : 'Dis tout ce que tu dois faire, avec le jour et l’heure si tu les connais.'}</p>` : ''}<p id="vivant" aria-live="off"></p>${!enreg.fin && enreg.rec && enreg.texteSu && !enreg.ecrit ? `<p>Le son est enregistré, mais le texte ne s’écrit pas. ${h(RAISONS[enreg.raison] || '')}</p>${dictee || Reco ? `<button class="gros" ${act('reprendreTexte')}>Relancer le texte</button>` : ''}` : ''}${!enreg.fin && enreg.ecrit && enreg.sonSu && !enreg.rec && !enreg.pour ? '<p>Le texte s’écrit. Le son ne peut pas être gardé ici.</p>' : ''}<button class="gros" ${act('arreterVoix')} ${enreg.fin ? 'disabled' : ''}>${ico('square')}${enreg.pour ? 'Arrêter et créer les tâches' : 'Arrêter et garder'}</button></section>`
       : `<h1>Ma voix</h1><p class="intro">Parle. L’appli garde le son et écrit ce que tu dis.</p>${sansMicro ? '<p class="intro alerte">Le micro n’est pas disponible ici. Ouvre l’appli dans Chrome, sur ton téléphone ou ton ordinateur.</p>' : `<button class="micro" style="--c:${VOIX}" ${act('enregistrer')}><span>${ico('mic', 44)}</span>Enregistrer</button>`}`}
 <h3>Mes enregistrements</h3><div class="liste">${l.map(ligneVoix).join('') || '<p class="vide">Ton premier enregistrement arrivera ici.</p>'}</div>`;
   },
@@ -120,9 +125,9 @@ Object.assign(Ecrans, {
     const s = sonsLocaux.get(id), src = s ? s.url : /^[\w-]{8,64}$/.test(v.son || '') ? '/_blob/' + v.son : '';
     return `${retour('voix', 'Ma voix')}${entete({ style: v.k ? coul(v.k) : `--c:${VOIX}`, icone: 'mic', sur: `${majuscule(dateCourte(v.date, auj()))}, ${minSec(v.duree || 0)}`, titre: v.titre, fin: `<button class="rond" ${act('titreVoix', id)} aria-label="Modifier le titre ou supprimer">${ico('pencil')}</button>` })}
 ${src ? `<audio controls preload="metadata" src="${h(src)}"></audio>` : '<p class="intro">Le son n’a pas été gardé pour celui-ci.</p>'}${s && s.etat === 'envoi' ? '<small>Le son part dans ton compte. Laisse l’appli ouverte.</small>' : s && ['erreur', 'local'].includes(s.etat) ? `<p class="alerte">${h(s.erreur || 'Le son est seulement sur cet écran. Il sera perdu si tu fermes l’appli.')}</p>${coffre ? `<button class="lien" ${act('renvoyerSon', id)}>Réessayer</button>` : ''}` : ''}
+<h3>En faire quelque chose</h3><div class="tuiles vives"><button style="${coul('mem')}" ${act('voixVers', id, 'taches')}>${ico('square-check', 24)}Des tâches</button><button style="${coul('biz')}" ${act('voixVers', id, 'but')}>${ico('target', 24)}Un objectif découpé</button><button style="${coul('lec')}" ${act('voixVers', id, 'page')}>${ico('file-text', 24)}Une page</button><button style="${coul('mus')}" ${act('voixVers', id, 'texte')}>${ico('mic-vocal', 24)}Un texte de rap</button><button style="${coul('app')}" ${act('voixVers', id, 'copier')}>${ico('copy', 24)}Copier</button></div>
 <h3>Le texte</h3><textarea class="texte court" id="corps" data-auto="${h(id)}" data-champ="texte" aria-label="Texte de l’enregistrement" placeholder="${v.texte ? '' : 'Rien n’a été écrit. Écoute le son et note l’essentiel ici.'}">${h(v.texte || '')}</textarea>
-${claudeAide ? `<button class="gros" ${act('propreVoix', id)}>${ico('pencil')}Corriger avec Claude</button>` : ''}
-<h3>En faire quelque chose</h3><div class="tuiles vives"><button style="${coul('mem')}" ${act('voixVers', id, 'taches')}>${ico('square-check', 24)}Des tâches</button><button style="${coul('biz')}" ${act('voixVers', id, 'but')}>${ico('target', 24)}Un objectif découpé</button><button style="${coul('lec')}" ${act('voixVers', id, 'page')}>${ico('file-text', 24)}Une page</button><button style="${coul('mus')}" ${act('voixVers', id, 'texte')}>${ico('mic-vocal', 24)}Un texte de rap</button><button style="${coul('app')}" ${act('voixVers', id, 'copier')}>${ico('copy', 24)}Copier</button></div>`;
+${claudeAide ? `<button class="gros" ${act('propreVoix', id)}>${ico('pencil')}Corriger avec Claude</button>` : ''}`;
   },
 });
 setInterval(() => { if (!enreg || enreg.fin) return; const s = dureeVoix(); document.querySelectorAll('#vchrono,#vbarre').forEach(e => { e.textContent = minSec(s); }); if (s >= MAX_VOIX) ActionsVoix.arreterVoix(); }, 500);

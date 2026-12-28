@@ -120,7 +120,10 @@ const Actions = {
     } catch (e) { if (e && ['not_granted', 'sampling_disabled'].includes(e.code)) claudeAide = null; }
     // Une autre demande est partie entre-temps : celle-ci ne compte plus.
     if (brouillon.tour !== n) return;
-    if (!l) { l = decouper(t, d); cle = but ? devineObjectif(t) : null; brouillon.sansClaude = but; brouillon.note = but ? window.SEULE ? 'Pour découper cet objectif, demande à Claude avec les deux boutons. Ici, je peux seulement noter ce que tu as dit.' : 'Claude ne répond pas, donc je n’ai pas pu trouver les étapes. Voici seulement ce que tu as dit. Réessaie, ou corrige chaque ligne.' : 'Rangement simple, sans l’aide de Claude. Vérifie chaque ligne.'; }
+    if (!l && but) {
+      const p = decouperBut(t, d); l = p.taches; nom = p.nom; cle = p.k; brouillon.sansClaude = true;
+      brouillon.note = (window.SEULE ? '' : 'Claude ne répond pas. ') + (p.dites ? 'Voici les étapes que tu as dites. Corrige ce que tu veux.' : 'Voici des étapes de départ, choisies selon le type d’objectif. Corrige-les, ou demande à Claude des étapes plus précises.');
+    } else if (!l) { l = decouper(t, d); brouillon.note = window.SEULE ? 'Vérifie chaque ligne avant d’ajouter.' : 'Rangement simple, sans l’aide de Claude. Vérifie chaque ligne.'; }
     brouillon.taches = l.map(x => propreTache(but && x ? { ...x, k: cle, flou: false } : x, d)).filter(Boolean);
     if (but) brouillon.but = { nom: nom || majuscule(t.split(/\s+/).slice(0, 6).join(' ')).slice(0, 80), k: cle };
     brouillon.attente = false; rendre(true);

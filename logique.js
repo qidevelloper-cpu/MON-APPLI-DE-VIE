@@ -92,34 +92,90 @@ const MOTS = [
 ];
 const devineObjectif = t => { const s = sansAccent(t); if (/memoire (de fin|infas)/.test(s)) return 'soin'; const m = MOTS.find(([, r]) => r.test(s)); return m ? m[0] : null; };
 
+// Une dictée arrive souvent sans ponctuation : on repère les débuts d'action pour séparer les tâches.
+const CHIFFRES = { une: 1, un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30 };
+const DIRE = "(?:je dois|il faut que j[e']|il faut|il me faut|je veux|je vais|je voudrais|j'aimerais|j'ai à|faut que j[e']|faut|n'oublie pas de|penser à|pense à)";
+const QUAND = `(?:après[- ]demain|demain|aujourd'hui|ce matin|ce soir|cet après[- ]midi|${JOURS.join('|')})(?:\\s+(?:matin|midi|soir|après[- ]midi))?`;
+// Verbe tel qu'il est dit : infinitif.
+const VERBES = { fasse: 'faire', fais: 'faire', aille: 'aller', finisse: 'finir', finis: 'finir', prenne: 'prendre', prends: 'prendre', voie: 'voir', vois: 'voir', lise: 'lire', lis: 'lire', 'écrive': 'écrire', 'écris': 'écrire', 'réponde': 'répondre', 'réponds': 'répondre', aie: 'avoir', sois: 'être', parte: 'partir', pars: 'partir', sorte: 'sortir', sors: 'sortir', mette: 'mettre', mets: 'mettre', apprenne: 'apprendre', apprends: 'apprendre', vende: 'vendre', vends: 'vendre', rende: 'rendre', rends: 'rendre', suive: 'suivre', appelle: 'appeler', rappelle: 'rappeler', 'achète': 'acheter', envoie: 'envoyer', paie: 'payer', paye: 'payer', nettoie: 'nettoyer', essaie: 'essayer', 'lève': 'lever', 'répète': 'répéter' };
+const ACTIONS = 'acheter|aller|aider|ajouter|amener|appeler|apporter|apprendre|arranger|arroser|balayer|chanter|chercher|commander|commencer|composer|contacter|continuer|corriger|cuisiner|déposer|dessiner|discuter|distribuer|donner|dormir|écouter|écrire|enregistrer|entraîner|envoyer|étudier|expliquer|faire|filmer|finir|installer|jouer|laver|lire|livrer|manger|marcher|mémoriser|mettre|monter|montrer|négocier|nettoyer|noter|organiser|parler|partir|passer|payer|planifier|poster|pratiquer|prendre|préparer|présenter|prier|programmer|publier|ranger|rappeler|recevoir|récupérer|rédiger|regarder|relancer|relire|rencontrer|rendre|réparer|répéter|répondre|réviser|sortir|terminer|tourner|travailler|vendre|vérifier|visiter|voir|trouver|ouvrir|créer|gagner|choisir|réserver|imprimer|lancer|perdre|tester|traduire';
+// Après ces mots, un infinitif continue la même action (« aller voir », « finir de lire »).
+const LIENS = /(?:^|[\s'])(?:de|d|à|a|pour|sans|dois|veux|vais|voudrais|aimerais|faut|peux|pouvoir|devoir|vouloir|aller|venir|passer|partir|sortir|faire|laisser|et|ou|puis|bien|aussi|pas|ne|me|m|se|s|te|le|la|les|l|lui|leur|y|en|que)$/;
+function separer(texte) {
+  let t = texte.replace(/[’]/g, "'").replace(/\s+/g, ' ').trim();
+  const dabord = new RegExp(`^(?:(?:alors|bon|donc|euh|ok)\\s+)*${QUAND}(?=\\s|$)`, 'i').test(t);
+  // « demain je dois… » : le jour ouvre la tâche suivante seulement si la personne a commencé ainsi.
+  t = t.replace(new RegExp(`\\s+((?:(?:et|puis|ensuite|après|aussi|enfin)\\s+)*${dabord ? `(?:${QUAND}\\s+)?` : ''}${DIRE}(?=\\s|$|[a-zà-ÿ]))`, 'gi'), (m, a, pos, tout) => new RegExp(`${DIRE}$`, 'i').test(tout.slice(0, pos)) || /\b(?:que|qui|dont|où|si|quand)$/i.test(tout.slice(0, pos)) || (!dabord && new RegExp(`^${QUAND}$`, 'i').test(tout.slice(0, pos).split('\n').pop().trim())) || (dabord && new RegExp(`(?:^|\\n)\\s*(?:(?:alors|bon|donc|euh|ok)\\s+)*${QUAND}$`, 'i').test(tout.slice(0, pos))) ? m : '\n' + a);
+  t = t.replace(/\s+(?=(?:(?:et|puis)\s+)?(?:ensuite|après ça|après cela|enfin)\s)/gi, '\n').replace(/\s+(?=(?:après|puis|et)\s+(?:je|j')\s*[a-zà-ÿ])/gi, '\n');
+  t = t.replace(/\s+et\s+(?=que j[e'])/gi, '\n');
+  return t.replace(new RegExp(`\\s+(?=(?:${ACTIONS})(?:\\s|$))`, 'gi'), (m, pos, tout) => LIENS.test(sansAccent(tout.slice(0, pos).split('\n').pop())) || !tout.slice(0, pos).split('\n').pop().trim() ? m : '\n').split(/[,;\n]+|[.!?](?:\s|$)|\s+(?:et puis|puis|ensuite|et aussi)\s+|\s+et\s+(?=(?:je |il faut|[a-zà-ÿ]+(?:er|ir|re)(?:\s|$)))/i);
+}
+// Heures et durées dites en lettres.
+const enChiffres = t => t.replace(new RegExp(`(^|\\s)(${Object.keys(CHIFFRES).join('|')})(?=\\s+(?:h|heures?|min|minutes?|jours?|semaines?|mois)(?![a-zà-ÿ]))`, 'gi'), (m, a, n) => a + CHIFFRES[n.toLowerCase()])
+  .replace(/\bune demi[- ]heure\b/gi, '30 min').replace(/(\d{1,2})\s*(?:h|heures?) et demie?\b/gi, '$1h30').replace(/(\d{1,2})\s*(?:h|heures?) et quart\b/gi, '$1h15').replace(/(^|\s)(?:à|vers) midi\b/gi, '$1à 12h').replace(/(^|\s)(à|vers) (\d{1,2})\s*(?:h|heures?)\s*(\d{2})?\s*du soir/gi, (m, a, b, x, y) => `${a}${b} ${+x < 12 ? +x + 12 : x}h${y || ''}`);
+
 // Découpe une phrase dictée en tâches. Sert quand Claude n'est pas disponible.
 function decouper(texte, auj) {
   let courante = auj; const r = [];
-  const morceaux = texte.split(/[,;\n]+|[.!?](?:\s|$)|\s+(?:et puis|puis|ensuite|et aussi)\s+|\s+et\s+(?=(?:je |il faut|[a-zà-ÿ]+(?:er|ir|re)(?:\s|$)))/i);
-  for (const brut of morceaux) {
-    let t = brut.trim(); if (t.length < 3) continue;
+  for (const brut of separer(enChiffres(texte))) {
+    let t = (brut || '').trim(); if (t.length < 3) continue;
     const s = sansAccent(t); let date = null, heure = '', min = 0;
     if (/\bapres[- ]demain\b/.test(s)) date = plusJours(auj, 2);
     else if (/\bdemain\b/.test(s)) date = plusJours(auj, 1);
     else if (/\b(aujourd'hui|ce soir|ce matin|cet apres)/.test(s)) date = auj;
     else { const i = JOURS.findIndex(j => new RegExp(`\\b${j}\\b`).test(s)); if (i >= 0) { let n = i + 1 - jourSemaine(auj); if (n <= 0) n += 7; date = plusJours(auj, n); } }
-    if (date) courante = date;
+    // Un jour dit au début vaut aussi pour la suite. Dit à la fin, il ne vaut que pour cette tâche.
+    if (date && new RegExp(`^(?:(?:alors|bon|donc|euh|ok|et|puis|ensuite)\\s+)*${QUAND}(?=\\s|$)`, 'i').test(t)) courante = date;
     let m = s.match(/(?:pendant|durant)\s+(\d{1,2})\s*h(?:eures?)?\s*(\d{2})?/); if (m) min = +m[1] * 60 + +(m[2] || 0);
     m = s.match(/(\d{1,3})\s*min/); if (m) min = +m[1];
-    m = s.match(/(?:\ba|\bvers|\bpour)\s+(\d{1,2})\s*(?:h|:|heures?)\s*(\d{2})?/); if (m && +m[1] < 24 && +(m[2] || 0) < 60) heure = `${m[1].padStart(2, '0')}:${m[2] || '00'}`;
+    m = s.match(/(?:\ba|\bvers|\bpour)\s+(\d{1,2})\s*(?:heures?|h|:)\s*(\d{2})?/); if (m && +m[1] < 24 && +(m[2] || 0) < 60) heure = `${m[1].padStart(2, '0')}:${m[2] || '00'}`;
     const siPossible = /si (j'ai le temps|possible|je peux)/.test(s);
-    t = t.replace(/[’]/g, "'")
-      .replace(/\bsi (j'ai le temps|possible|je peux)\b/gi, '').replace(/(?:pendant|durant)\s+\d{1,2}\s*h(?:eures?)?\s*(\d{2})?/gi, '').replace(/(?:(?:pendant|durant)\s+)?\d{1,3}\s*min(utes?)?/gi, '')
-      .replace(/(^|\s)(?:à|a|vers|pour)\s+\d{1,2}\s*(?:h|:|heures?)\s*(\d{2})?(?=\s|$)/gi, ' ')
-      .replace(new RegExp(`(^|\\s)(après[- ]demain|demain|aujourd'hui|ce soir|ce matin|${JOURS.join('|')})(?=\\s|$)`, 'gi'), ' ').replace(/\s+/g, ' ').trim();
-    for (let i = 0; i < 4; i++) t = t.replace(/^(et|aussi|bon|donc|alors|après|puis|ensuite|matin|soir)\s+/i, '').replace(/^(je dois|il faut que je|il faut|je veux|je vais|je voudrais|j'ai à|penser à|pense à)\s+/i, '');
+    t = t.replace(/\bsi (j'ai le temps|possible|je peux)\b/gi, '').replace(/(?:pendant|durant)\s+\d{1,2}\s*h(?:eures?)?\s*(\d{2})?/gi, '').replace(/(?:(?:pendant|durant)\s+)?\d{1,3}\s*min(utes?)?/gi, '')
+      .replace(/(^|\s)(?:à|a|vers|pour)\s+\d{1,2}\s*(?:heures?|h|:)\s*(\d{2})?(?=\s|$)/gi, ' ')
+      .replace(new RegExp(`(^|\\s)${QUAND}(?=\\s|$)`, 'gi'), ' ').replace(/\s+/g, ' ').trim();
+    for (let i = 0; i < 4; i++) t = t.replace(/^(et|aussi|bon|donc|alors|euh|ok|après|puis|ensuite|enfin|d'abord|matin|soir)\s+/i, '').replace(new RegExp(`^${DIRE}\\s*`, 'i'), '').replace(/^(?:mon (?:objectif|but) (?:c'est|est)\s+(?:de |d')|que j[e']\s*)/i, '').replace(/^(?:je |j')\s*(?=[a-zà-ÿ])/i, '');
+    // « que je finisse », « je lis » : on garde l'infinitif.
+    t = t.replace(/^[a-zà-ÿ]+/i, v => VERBES[v.toLowerCase()] || (ACTIONS.split('|').includes(v.toLowerCase() + 'r') ? v + 'r' : v)).replace(/\s+(et|puis|aussi|après|ensuite|enfin)$/i, '');
     t = t.replace(/^(la|le|les|ma|mon|mes)$/i, '').trim(); if (t.length < 2) continue;
-    const k = devineObjectif(brut);
+    const k = devineObjectif(t);
     // Sans objectif ni verbe d'action, la phrase reste floue et ira dans « À trier ».
     const flou = !k && !/^\S+(er|ir|re)\b/.test(sansAccent(t));
-    r.push({ titre: majuscule(t), k, date: courante, heure, min: min || 0, siPossible, flou });
+    r.push({ titre: majuscule(t), k, date: date || courante, heure, min: min || 0, siPossible, flou });
   }
   return r;
+}
+
+// Étapes de départ quand aucun assistant n'est là : [titre, minutes]. La personne les corrige.
+const ETAPES_TYPE = {
+  biz: [['Écrire le nom de 10 personnes à contacter', 20], ['Préparer ma phrase de présentation', 15], ['Parler aux 3 premières personnes', 60], ['Parler à 3 autres personnes', 60], ['Relancer celles qui sont intéressées', 30], ['Noter ce qui a marché et recommencer', 20]],
+  soin: [['Lister les chapitres ou les gestes à revoir', 15], ['Revoir le premier point', 30], ['Répondre à 10 questions sans regarder', 30], ['Revoir ce que j’ai raté', 30], ['Revoir le point suivant', 45], ['Me tester sur tout', 45]],
+  mem: [['Mesurer mon niveau aujourd’hui et le noter', 20], ['Choisir une seule épreuve à travailler', 10], ['Faire 3 essais lents et exacts', 30], ['Refaire l’exercice en me chronométrant', 30], ['Corriger mes images les plus faibles', 30], ['Mesurer mon niveau et comparer', 20]],
+  app: [['Écrire en une phrase ce que l’appli doit faire', 10], ['Lister ce qui marche et ce qui manque', 20], ['Faire la plus petite partie utile', 60], ['L’essayer sur mon téléphone', 20], ['Corriger ce qui gêne', 45], ['La montrer à une personne', 20]],
+  pia: [['Choisir le chant et écouter l’original', 15], ['Trouver les accords', 30], ['Jouer la main gauche lentement', 30], ['Jouer la main droite lentement', 30], ['Mettre les deux mains ensemble', 45], ['Jouer en entier et m’enregistrer', 30]],
+  mus: [['Choisir le thème et l’écrire en une phrase', 10], ['Écrire le refrain', 30], ['Écrire le premier couplet', 45], ['Écrire le deuxième couplet', 45], ['Répéter sur le battement', 30], ['Enregistrer une première version', 45]],
+  lec: [['Choisir le livre et le poser à côté de moi', 5], ['Lire les 10 premières pages', 20], ['Noter une idée retenue', 5], ['Lire 20 pages de plus', 40], ['Raconter le livre à quelqu’un', 15]],
+  msg: [['Lister les personnes qui attendent', 10], ['Répondre aux 3 plus urgentes', 20], ['Répondre aux autres', 30], ['Choisir une heure fixe pour répondre', 5]],
+  vid: [['Écrire 5 idées de vidéos', 15], ['Choisir une idée et écrire le plan', 20], ['Tourner la vidéo', 45], ['Faire le montage', 60], ['Écrire le texte et programmer la publication', 20], ['Regarder les résultats', 10]],
+  '': [['Écrire en une phrase le résultat que je veux', 10], ['Lister ce que j’ai déjà et ce qui me manque', 15], ['Faire la première petite partie', 30], ['Demander l’aide ou l’avis d’une personne', 20], ['Faire la partie suivante', 45], ['Vérifier où j’en suis', 15]],
+};
+function echeance(texte, auj) {
+  const s = sansAccent(enChiffres(texte)), d = versDate(auj); let m;
+  if (/fin du mois/.test(s)) return versTexte(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12));
+  if ((m = s.match(new RegExp(`(?:avant|d'ici|pour|jusqu'a|le)\\s+(?:la fin (?:de |du mois de |d')?|fin |le )?(\\d{1,2}|1er)?\\s*(${MOIS.map(sansAccent).join('|')})\\b`)))) {
+    const mois = MOIS.map(sansAccent).indexOf(m[2]), f = a => m[1] ? new Date(a, mois, parseInt(m[1], 10), 12) : /fin/.test(m[0]) ? new Date(a, mois + 1, 0, 12) : new Date(a, mois, 1, 12); let x = f(d.getFullYear()); if (x <= d) x = f(d.getFullYear() + 1); return versTexte(x);
+  }
+  if ((m = s.match(/(?:dans|en|d'ici)\s+(\d{1,3})\s*(jour|semaine|mois)/))) return plusJours(auj, +m[1] * { jour: 1, semaine: 7, mois: 30 }[m[2]]);
+  if (/(cette|la) semaine|dimanche/.test(s)) return plusJours(auj, 7 - jourSemaine(auj));
+  if (/\bdemain\b/.test(s)) return plusJours(auj, 1);
+  return null;
+}
+function decouperBut(texte, auj) {
+  const k = devineObjectif(texte), dits = decouper(texte, auj).filter(x => !x.flou), fin = echeance(texte, auj);
+  // La personne a déjà dit plusieurs actions : ce sont ses étapes. Sinon, on propose des étapes types.
+  const dites = dits.length >= 3, l = dites ? dits.map(x => [x.titre, x.min || 30, x]) : ETAPES_TYPE[k || ''];
+  const jours = Math.max(0, Math.min(fin ? Math.round((versDate(fin) - versDate(auj)) / 864e5) : 60, (l.length - 1) * 2));
+  const nom = majuscule(enChiffres(texte).replace(/[’]/g, "'").replace(new RegExp(`^(?:(?:alors|bon|donc|euh|mon (?:objectif|but) (?:c'est|est)(?: de| d')?|${DIRE})\\s*)+`, 'i'), '').split(/[.!?\n]/)[0].trim().slice(0, 80)) || 'Mon objectif';
+  return { nom, k, dites, taches: l.map(([titre, min, x], i) => ({ titre, min, heure: x ? x.heure : '', date: x && x.date !== auj ? x.date : plusJours(auj, Math.round(i * jours / Math.max(1, l.length - 1))) })) };
 }
 // Ne garde que des valeurs sûres, d'où qu'elles viennent.
 function propreTache(x, auj) {
@@ -140,4 +196,4 @@ function rimes(texte) {
   return lignes.map((l, j) => { const c = cles[j]; if (!c || n[c] < 2) return { l, r: '' }; if (!(c in lettre)) lettre[c] = String.fromCharCode(65 + i++ % 26); return { l, r: lettre[c] }; });
 }
 const mesures = t => (t || '').split('\n').filter(l => l.trim() && !/^\[.*\]$/.test(l.trim())).length;
-if (typeof module !== 'undefined') module.exports = { OBJECTIFS, elements, prochain, semaine, objectifsTenus, conseilDeplacer, decouper, propreTache, devineObjectif, rimes, mesures, duree, plusJours, lundiDe, jourSemaine, dateLongue, debut };
+if (typeof module !== 'undefined') module.exports = { OBJECTIFS, elements, prochain, semaine, objectifsTenus, conseilDeplacer, decouper, decouperBut, echeance, propreTache, devineObjectif, rimes, mesures, duree, plusJours, lundiDe, jourSemaine, dateLongue, debut };
